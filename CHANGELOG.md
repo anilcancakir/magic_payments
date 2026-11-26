@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **tvOS resolves no store rail.** tvOS reports iOS to `dart:io`, so `createStoreRail` handed back the RevenueCat driver on Apple TV, where `purchases_flutter` has no native half. It now asks `MagicPlatform.isTvOS` first and answers `null`, like any other device without a store; iOS and Android are unchanged. The `isTvOS` argument is the new test seam beside `isIOS` and `isAndroid`. (`lib/src/drivers/store_billing_service_factory.dart`)
+
 ### Changed
 
 - **The README shows the plugin's own logo instead of the Magic logo.** `.github/logo.png`, a 512 pixel PNG of the mark the docs site serves, replaces `.github/magic-logo.svg`. (`README.md`, `.github/`)

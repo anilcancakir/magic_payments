@@ -1755,6 +1755,29 @@ void main() {
       expect(createStoreRail(isIOS: false, isAndroid: false), isNull);
     });
 
+    test('tvOS resolves null even though it reports iOS', () {
+      // tvOS answers `Platform.isIOS` true, and `purchases_flutter` ships no
+      // tvOS half, so the iOS branch would hand back a rail that cannot sell.
+      expect(createStoreRail(isTvOS: true, isIOS: true), isNull);
+    });
+
+    test('the framework tvOS answer decides when no seam is injected', () {
+      MagicPlatform.debugTvOSOverride = true;
+      addTearDown(() => MagicPlatform.debugTvOSOverride = null);
+
+      expect(createStoreRail(isIOS: true), isNull);
+    });
+
+    test('a non-tvOS iOS device still resolves the App Store rail', () {
+      final StoreBillingService? rail = createStoreRail(
+        isTvOS: false,
+        isIOS: true,
+      );
+
+      expect(rail, isA<RevenueCatStoreService>());
+      expect(rail!.store, ManageVia.appStore);
+    });
+
     test('the desktop test host itself has no store rail', () {
       // The real platform read, not the injected one. A `flutter test` host is
       // always a desktop, so this is the unoverridden branch answering.
