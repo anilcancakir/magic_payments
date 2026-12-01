@@ -32,7 +32,7 @@
 | Import | `package:magic_payments/magic_payments.dart` |
 | Entry points | `Payments` (facade), `PaymentsManager`, `PaymentsServiceProvider`, `BillingService`, `WebBillingService`, `StoreBillingService`, `StoreIdentitySync`, `BillingException`; `payments:install`, `payments:configure`, `payments:doctor` (CLI) |
 | Platforms | The reads run on web, iOS, Android, macOS, Windows and Linux. The web rail exists on web builds, the store rail on iOS and Android. |
-| Requires | Dart >=3.13, Flutter >=3.47, `magic` ^1.0.0, and a backend that serves the `/billing` endpoints |
+| Requires | Dart >=3.13, Flutter >=3.47, `magic` ^1.3.0, and a backend that serves the `/billing` endpoints |
 | Dependencies | `magic`, `purchases_flutter` (store rail); dowel runs the commands |
 | License | MIT |
 
@@ -87,7 +87,7 @@ Future<void> manageSubscription(
           // iOS and Android builds.
           await store.openStoreManagement();
         } else if (manageUrl != null) {
-          // The web app and desktop: `Payments.store` is null there.
+          // The web app, desktop and tvOS: `Payments.store` is null there.
           await openUrl(manageUrl);
         } else {
           // Nothing to open: say it is managed in the App Store or Google Play,
@@ -161,7 +161,7 @@ Future<void> upgrade() async {
 
 ## Store rail
 
-`Payments.store` is a `StoreBillingService` on iOS and Android and `null` on web, on macOS, Windows and Linux, and on a platform the package has never seen. `RevenueCatStoreService` serves it through `purchases_flutter`.
+`Payments.store` is a `StoreBillingService` on iOS and Android and `null` on web, on tvOS (which reports as iOS but has no `purchases_flutter` support), on macOS, Windows and Linux, and on a platform the package has never seen. `RevenueCatStoreService` serves it through `purchases_flutter`.
 
 ```dart
 import 'package:magic_payments/magic_payments.dart';

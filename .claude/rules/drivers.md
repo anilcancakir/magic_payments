@@ -14,7 +14,7 @@ The conditional import has a stub default, a web-library arm and a `dart:io` arm
 
 ## The one runtime platform check
 
-`createStoreRail()` in `store_billing_service_factory.dart` asks the runtime device, because macOS, Windows and Linux match the `dart:io` guard but have no StoreKit or Play Billing. It also picks the store and hands it to the driver as `RevenueCatStoreService(store: ManageVia.appStore | ManageVia.playStore)`, so the driver reads `store` and never the platform. Add no other `kIsWeb` or `Platform.is*` check to the package.
+`createStoreRail()` in `store_billing_service_factory.dart` asks the runtime device, because macOS, Windows and Linux match the `dart:io` guard but have no StoreKit or Play Billing, and asks `MagicPlatform.isTvOS` first, because tvOS reports iOS to `dart:io` yet has no RevenueCat half. It also picks the store and hands it to the driver as `RevenueCatStoreService(store: ManageVia.appStore | ManageVia.playStore)`, so the driver reads `store` and never the platform. Add no other `kIsWeb` or `Platform.is*` check to the package.
 
 `test/drivers/billing_service_factory_test.dart` counts each guard string and each platform token over the raw source of `billing_service_factory.dart`, comments included. Describe the guards in a docblock there without spelling them out.
 

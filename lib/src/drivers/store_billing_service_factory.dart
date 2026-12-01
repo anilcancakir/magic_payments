@@ -1,5 +1,7 @@
 import 'dart:io' show Platform;
 
+import 'package:magic/magic.dart' show MagicPlatform;
+
 import '../contracts/store_billing_service.dart';
 import '../enums/manage_via.dart';
 import 'revenuecat_store_service.dart';
@@ -34,11 +36,23 @@ import 'revenuecat_store_service.dart';
 /// The same device answer also names WHICH store the rail sells through, and it
 /// is handed to the driver here so the driver itself never asks the platform.
 ///
-/// [isIOS] and [isAndroid] exist for tests, so every answer is reachable from a
-/// host that is neither a phone nor a browser: a `flutter test` run is always
-/// on a desktop, so without them only the `null` branch could ever be
-/// exercised.
-StoreBillingService? createStoreRail({bool? isIOS, bool? isAndroid}) {
+/// tvOS reports iOS to `dart:io`, yet `purchases_flutter` ships no tvOS half,
+/// so it is asked first and answers `null` like any other device without a
+/// store.
+///
+/// [isTvOS], [isIOS] and [isAndroid] exist for tests, so every answer is
+/// reachable from a host that is neither a phone nor a browser: a
+/// `flutter test` run is always on a desktop, so without them only the `null`
+/// branch could ever be exercised. [isTvOS] defaults to
+/// `MagicPlatform.isTvOS`.
+StoreBillingService? createStoreRail({
+  bool? isTvOS,
+  bool? isIOS,
+  bool? isAndroid,
+}) {
+  if (isTvOS ?? MagicPlatform.isTvOS) {
+    return null;
+  }
   if (isIOS ?? Platform.isIOS) {
     return RevenueCatStoreService(store: ManageVia.appStore);
   }

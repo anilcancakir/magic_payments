@@ -36,7 +36,7 @@ final StoreBillingService? store = Payments.store;
 |:---------|:---------|:-----------|
 | `Payments.billing` (and the five static reads) | `BillingService` | Every build; the reads throw only on the stub arm |
 | `Payments.web` | `WebBillingService` | Web builds, `null` elsewhere |
-| `Payments.store` | `StoreBillingService` | iOS and Android builds, `null` elsewhere |
+| `Payments.store` | `StoreBillingService` | iOS and Android builds, `null` elsewhere (tvOS included) |
 
 <a name="overview"></a>
 ## Overview
@@ -129,7 +129,7 @@ abstract class StoreBillingService {
 }
 ```
 
-`RevenueCatStoreService` implements it, and `Payments.store` is non-null on iOS and Android. It stays `null` on web, on desktop and on the fallback arm, so a purchase affordance is gated on `Payments.store != null` and not on a platform check of your own.
+`RevenueCatStoreService` implements it, and `Payments.store` is non-null on iOS and Android. It stays `null` on web, on desktop, on tvOS and on the fallback arm, so a purchase affordance is gated on `Payments.store != null` and not on a platform check of your own.
 
 > [!WARNING]
 > Non-null does not mean configured. The driver reads `payments.revenuecat.public_sdk_key` the first time it needs the SDK and throws a `BillingException` with `BillingErrorCode.notConfigured` when that key is blank or absent, because whether a device has a store and whether you have supplied credentials for it are two different questions. See [Configuration](../getting-started/configuration.md).
@@ -353,7 +353,7 @@ switch (entitlement.manageVia) {
       // iOS and Android builds.
       await store.openStoreManagement();
     } else if (manageUrl != null) {
-      // The web app and desktop: `Payments.store` is null there.
+      // The web app, desktop and tvOS: `Payments.store` is null there.
       await openUrl(manageUrl);
     } else {
       // Nothing to open: say it is managed in the App Store or Google Play,

@@ -39,9 +39,10 @@ void main() {
       expect(pubspec, isNot(contains('^0.0.13')));
     });
 
-    // The floor names the release this package is verified against.
+    // The floor names the first release with `MagicPlatform.isTvOS`, which
+    // the store rail factory asks before any iOS gate.
     test('magic is pinned to the release this package is verified against', () {
-      expect(pubspec, contains('magic: ^1.0.0'));
+      expect(pubspec, contains('magic: ^1.3.0'));
       expect(pubspec, isNot(contains('magic: ^0.')));
     });
   });

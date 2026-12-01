@@ -23,7 +23,9 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  magic: ^1.0.0
+  # 1.3.0 is the first release with `MagicPlatform`, which the store rail asks
+  # for tvOS.
+  magic: ^1.3.0
   # A floor, not a conflict resolution: a solver cannot hand this package an
   # older CLI than the one it is verified against, whatever else in the graph
   # asks for a lower caret.
