@@ -102,7 +102,7 @@ This is the seam a test uses to stand in for a rail without mocking a vendor SDK
 | Mistake | Fix |
 |:--------|:----|
 | Choosing a rail with `kIsWeb` or `Platform.is*` | Check `Payments.web` and `Payments.store` for `null`; the factory already answered what the build can serve |
-| Expecting a store rail on macOS, Windows or Linux because they match `dart.library.io` | `Payments.store` is `null` there; only iOS and Android get `RevenueCatStoreService` |
+| Expecting a store rail on macOS, Windows, Linux or tvOS because they match `dart.library.io` | `Payments.store` is `null` there; only iOS and Android get `RevenueCatStoreService`, and tvOS, which reports as iOS, is asked first and answers `null` |
 | Catching `UnsupportedPlatformException` to detect "no billing here" | It comes only from the stub arm, a platform the package has never seen; a missing rail is `null`, not an exception |
 | Adding a read to `BillingServiceWeb` or `BillingServiceIo` | Add it to `BillingReadsOverHttp`; the structure test fails when a driver declares its own |
 | Registering an override under a name of your own, such as `'sandbox'` | `extend` takes one of the three roles (`billing`, `web`, `store`) and throws a `BillingException` for any other |

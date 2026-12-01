@@ -19,11 +19,11 @@ dart run magic:dowel plugin:install magic_payments
 dart run magic:dowel payments:doctor
 ```
 
-Requires Dart >=3.13, Flutter >=3.47, `magic` ^1.0.0 and a backend that serves `/billing`. The installer publishes `lib/config/payments.dart`, registers `PaymentsServiceProvider` in `lib/config/app.dart` and adds `paymentsConfig` to `configFactories` in `lib/main.dart`. On iOS and Android fill in `payments.revenuecat.public_sdk_key`. Import only the barrel: `package:magic_payments/magic_payments.dart`.
+Requires Dart >=3.13, Flutter >=3.47, `magic` ^1.3.0 and a backend that serves `/billing`. The installer publishes `lib/config/payments.dart`, registers `PaymentsServiceProvider` in `lib/config/app.dart` and adds `paymentsConfig` to `configFactories` in `lib/main.dart`. On iOS and Android fill in `payments.revenuecat.public_sdk_key`. Import only the barrel: `package:magic_payments/magic_payments.dart`.
 
 ## Facade and manager rules
 
-1. Check `Payments.web` and `Payments.store` for `null` before you render a purchase affordance. A `null` rail is a build that cannot serve it: web builds have the web rail, iOS and Android have the store rail, macOS, Windows and Linux have neither. A button rendered and then caught when it fails is the shape this package replaced.
+1. Check `Payments.web` and `Payments.store` for `null` before you render a purchase affordance. A `null` rail is a build that cannot serve it: web builds have the web rail, iOS and Android have the store rail, tvOS, macOS, Windows and Linux have neither. A button rendered and then caught when it fails is the shape this package replaced.
 2. Never pick a rail or a management screen with `kIsWeb` or `Platform.is*`. The rail that sold a subscription and the platform the app runs on are different facts: a subscription bought on a phone is managed in its store when the customer opens the web app.
 3. The five reads are always present on `Payments.billing` and as static methods on `Payments`. They throw `BillingException` on a failed or malformed response, and `UnsupportedPlatformException` only on a platform that is neither web nor `dart:io`.
 4. `payments.driver` accepts `platform` only. Any other value is logged as an error at boot and ignored, and `payments:configure --driver=x` exits 1. Replace a role in code with `Payments.extend(PaymentsManager.storeRole, () => MyRail())`; `extend` throws `BillingException` for a role outside `billing`, `web` and `store`.
@@ -105,7 +105,7 @@ Future<void> manageSubscription(
           // iOS and Android builds.
           await store.openStoreManagement();
         } else if (manageUrl != null) {
-          // The web app and desktop: `Payments.store` is null there.
+          // The web app, desktop and tvOS: `Payments.store` is null there.
           await openUrl(manageUrl);
         } else {
           // Nothing to open: say it is managed in the App Store or Google Play,
