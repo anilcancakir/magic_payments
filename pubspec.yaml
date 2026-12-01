@@ -29,10 +29,10 @@ dependencies:
   # asks for a lower caret.
   dowel: ^1.0.0
   # The STORE rail's SDK, and the only third-party billing dependency here. Its
-  # own floors (`sdk >=3.4.0`, `flutter >=3.22.0`) sit BELOW this package's, so
-  # adding it cannot drag the environment block down; the block above stays
-  # magic's.
-  purchases_flutter: ^11.0.2
+  # own floors (12.x: `sdk >=3.11.0`, `flutter >=3.41.0`) sit BELOW this
+  # package's, so adding it cannot drag the environment block down; the block
+  # above stays magic's. 11.x stays allowed for apps that cannot move to SPM.
+  purchases_flutter: ">=11.0.2 <13.0.0"
 
 dev_dependencies:
   flutter_test:
