@@ -31,6 +31,9 @@ dart run magic:dowel plugin:install magic_payments
 
 `plugin:install` applies the bundled `install.yaml`. The two sections below show what it leaves behind, so you can check its work or do it by hand.
 
+> [!NOTE]
+> The store rail accepts `purchases_flutter` 11 and 12. Version 12 builds iOS and macOS through Swift Package Manager only (Flutter turns it on by default) and needs Android `minSdk` 24. An app that keeps CocoaPods or a lower `minSdk` pins `purchases_flutter: ^11.0.2` in its own `pubspec.yaml`.
+
 <a name="service-provider"></a>
 ## Service Provider Registration
 

@@ -4,6 +4,7 @@
 
 ### Changed
 
+- **The store rail accepts `purchases_flutter` 12.** The constraint is now `>=11.0.2 <13.0.0`. Version 12 builds iOS and macOS through Swift Package Manager only and needs Android `minSdk` 24; an app that cannot move pins `purchases_flutter: ^11.0.2` itself. No API this package calls changed. (`pubspec.yaml`, `doc/getting-started/installation.md`)
 - **The README shows the plugin's own logo instead of the Magic logo.** `.github/logo.png`, a 512 pixel PNG of the mark the docs site serves, replaces `.github/magic-logo.svg`. (`README.md`, `.github/`)
 
 ## [1.0.2] - 2026-11-15
