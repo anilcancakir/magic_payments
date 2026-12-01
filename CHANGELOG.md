@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-01
+
 ### Fixed
 
 - **tvOS resolves no store rail.** tvOS reports iOS to `dart:io`, so `createStoreRail` handed back the RevenueCat driver on Apple TV, where `purchases_flutter` has no native half. It now asks `MagicPlatform.isTvOS` first and answers `null`, like any other device without a store; iOS and Android are unchanged. The `isTvOS` argument is the new test seam beside `isIOS` and `isAndroid`. `MagicPlatform` first ships in `magic` 1.3.0, so the `magic` floor rises to `^1.3.0`. (`lib/src/drivers/store_billing_service_factory.dart`, `pubspec.yaml`)
