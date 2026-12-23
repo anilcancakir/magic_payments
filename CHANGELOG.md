@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **BREAKING: `BillingCycle.quarterly`, a subscription charged every three months.** Its wire value is `quarterly`, so a `cycle` the backend sends that way is read as itself instead of `null`. `BillingCycle.months` answers 1, 3 or 12, the divisor for a per-month figure. An app with an exhaustive `switch` over `BillingCycle` has to add the new case, and `magic_starter` up to 1.15.0 does not compile with it. (`lib/src/enums/billing_cycle.dart`)
+
 ## [1.0.4] - 2026-12-23
 
 ### Fixed

@@ -35,7 +35,7 @@ class StoreProductOffer {
   /// as a savings figure; not for display.
   final double price;
 
-  /// The ISO 8601 billing period of a subscription (`'P1M'`, `'P1Y'`), or
+  /// The ISO 8601 billing period of a subscription (`'P1M'`, `'P3M'`, `'P1Y'`), or
   /// `null` for a product that does not renew.
   final String? subscriptionPeriod;
 

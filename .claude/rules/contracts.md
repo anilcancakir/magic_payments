@@ -26,7 +26,7 @@ Every enum except `BillingErrorCode` and `StoreChangeTiming` is a wire vocabular
 
 - Match literals in `toWire` and `fromWire`, never `.name`: a member whose Dart spelling differs from the producer's (`semiAnnual` against `semi_annual`) round-trips through `.name`, keeps the enum test green and sends a request the producer rejects with a 422.
 - Decode additively: `fromWire` degrades instead of throwing so an older client survives a new producer case, and every new model key is optional with a null or false default.
-- A fallback member is a claim about the customer, so add one only when "no rail has said" is a state the vocabulary can express. `BillingCycle` has none: picking monthly or annual for an unknown word states what somebody is charged, so it answers `null`.
+- A fallback member is a claim about the customer, so add one only when "no rail has said" is a state the vocabulary can express. `BillingCycle` has none: picking any cycle for an unknown word states what somebody is charged, so it answers `null`.
 - Null reaches the consumer as null. A decoder that defaults a nullable field reports a state no rail confirmed; `BillingEntitlement` documents which fields are non-null by producer guarantee and which are nullable by design, so keep that split accurate when adding a field.
 
 ## A purchase names a product key

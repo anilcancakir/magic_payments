@@ -139,7 +139,7 @@ class RevenueCatStoreService implements StoreBillingService {
   /// for whoever reads the dashboard.
   static const String subjectAttribute = 'magic_subject';
 
-  /// An ISO 8601 billing period as the store reports it (`P1M`, `P1Y`).
+  /// An ISO 8601 billing period as the store reports it (`P1M`, `P3M`, `P1Y`).
   static final RegExp _isoPeriod = RegExp(r'^P(\d+)([DWMY])$');
 
   /// The prefix RevenueCat gives the id of a promotional entitlement granted
