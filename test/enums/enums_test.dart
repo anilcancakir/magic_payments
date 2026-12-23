@@ -200,7 +200,7 @@ void main() {
   });
 
   group('BillingCycle', () {
-    test('decodes both cycles and round-trips each one', () {
+    test('decodes every cycle and round-trips each one', () {
       for (final BillingCycle cycle in BillingCycle.values) {
         expect(
           BillingCycle.fromWire(cycle.toWire()),
@@ -210,17 +210,25 @@ void main() {
       }
 
       expect(BillingCycle.monthly.toWire(), 'monthly');
+      expect(BillingCycle.quarterly.toWire(), 'quarterly');
       expect(BillingCycle.annual.toWire(), 'annual');
+      expect(BillingCycle.fromWire('quarterly'), BillingCycle.quarterly);
+    });
+
+    test('says how many months one charge covers', () {
+      expect(BillingCycle.monthly.months, 1);
+      expect(BillingCycle.quarterly.months, 3);
+      expect(BillingCycle.annual.months, 12);
     });
 
     test('answers null for an absent or unknown cycle, never a member', () {
       // The one vocabulary here with no fallback member, and the assertion is
-      // the reason rather than the mechanism: monthly and annual are the only
-      // answers there are, so picking either for an unknown value states what a
+      // the reason rather than the mechanism: the members are the only answers
+      // there are, so picking any of them for an unknown value states what a
       // customer is being charged on no evidence. A screen that read a default
       // as fact is what this type was added to stop.
       expect(BillingCycle.fromWire(null), isNull);
-      expect(BillingCycle.fromWire('quarterly'), isNull);
+      expect(BillingCycle.fromWire('weekly'), isNull);
       expect(BillingCycle.fromWire(''), isNull);
       expect(BillingCycle.fromWire('Monthly'), isNull);
     });
