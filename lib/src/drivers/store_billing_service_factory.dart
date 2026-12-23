@@ -1,11 +1,16 @@
 import 'dart:io' show File, Platform;
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:magic/magic.dart' show MagicPlatform;
 
 import '../contracts/store_billing_service.dart';
 import '../enums/manage_via.dart';
 import 'revenuecat_store_service.dart';
+
+/// Whether this build declares itself a Mac App Store build, through
+/// `--dart-define=MAGIC_PAYMENTS_MAC_APP_STORE=true`.
+const bool _declaredMacAppStore = bool.fromEnvironment(
+  'MAGIC_PAYMENTS_MAC_APP_STORE',
+);
 
 /// Resolves the STORE rail for the device this build is running on, or `null`
 /// where that device has no store.
@@ -41,20 +46,26 @@ import 'revenuecat_store_service.dart';
 /// so it is asked first and answers `null` like any other device without a
 /// store.
 ///
-/// macOS alone does not answer it: StoreKit sells only in a build the App Store
-/// installed, so a Mac build gets the rail when [hasAppStoreReceipt] finds the
-/// receipt, and `null` when it was distributed any other way.
+/// macOS alone does not answer it, because one Mac build can reach a customer
+/// through the App Store and another outside it. This package gives a Mac build
+/// the rail when its bundle carries an App Store receipt, or when the build
+/// declares itself with `--dart-define=MAGIC_PAYMENTS_MAC_APP_STORE=true`. The
+/// declaration is for a store build that starts without a receipt, which would
+/// otherwise look like one distributed another way.
 ///
-/// [isTvOS], [isIOS], [isAndroid] and [isMacAppStore] exist for tests, so every
-/// answer is reachable from a host that is neither a phone nor a browser: a
-/// `flutter test` run is always on a desktop, so without them only the `null`
-/// branch could ever be exercised. [isTvOS] defaults to
-/// `MagicPlatform.isTvOS`.
+/// Every parameter exists for tests, so every answer is reachable from a host
+/// that is neither a phone nor a browser: a `flutter test` run is always on a
+/// desktop, so without them only the `null` branch could ever be exercised.
+/// Each defaults to what the running build answers, [isTvOS] through
+/// `MagicPlatform.isTvOS` and [executable] through
+/// `Platform.resolvedExecutable`.
 StoreBillingService? createStoreRail({
   bool? isTvOS,
   bool? isIOS,
   bool? isAndroid,
-  bool? isMacAppStore,
+  bool? isMacOS,
+  String? executable,
+  bool? isDeclaredMacAppStore,
 }) {
   if (isTvOS ?? MagicPlatform.isTvOS) {
     return null;
@@ -65,8 +76,9 @@ StoreBillingService? createStoreRail({
   if (isAndroid ?? Platform.isAndroid) {
     return RevenueCatStoreService(store: ManageVia.playStore);
   }
-  if (isMacAppStore ??
-      (Platform.isMacOS && hasAppStoreReceipt(Platform.resolvedExecutable))) {
+  if ((isMacOS ?? Platform.isMacOS) &&
+      ((isDeclaredMacAppStore ?? _declaredMacAppStore) ||
+          _hasAppStoreReceipt(executable ?? Platform.resolvedExecutable))) {
     return RevenueCatStoreService(store: ManageVia.appStore);
   }
 
@@ -76,12 +88,10 @@ StoreBillingService? createStoreRail({
 /// Whether the Mac app bundle holding [executable] carries an App Store
 /// receipt, at `Contents/_MASReceipt/receipt`.
 ///
-/// The App Store and TestFlight write it when they install the app. A Developer
-/// ID build and one run from Xcode or `flutter run` start without it. The file
-/// is looked for and not validated: it decides whether a purchase is offered,
-/// never what a customer is entitled to.
-@visibleForTesting
-bool hasAppStoreReceipt(String executable) {
+/// A Developer ID build and one run from Xcode or `flutter run` start without
+/// it. The file is looked for and not validated: it decides whether a purchase
+/// is offered, never what a customer is entitled to.
+bool _hasAppStoreReceipt(String executable) {
   final String contents = File(executable).parent.parent.path;
 
   return File('$contents/_MASReceipt/receipt').existsSync();

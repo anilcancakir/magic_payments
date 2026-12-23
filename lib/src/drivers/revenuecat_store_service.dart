@@ -44,7 +44,7 @@ import '../support/store_identity_sync.dart';
 ///
 /// | Key | Required | What it is |
 /// |---|---|---|
-/// | `payments.revenuecat.public_sdk_key` | yes | the rail's PUBLIC SDK key for this platform (`appl_...` on iOS and macOS, `goog_...` on Android) |
+/// | `payments.revenuecat.public_sdk_key` | yes | the rail's PUBLIC SDK key for this platform (`appl_...` on iOS, `appl_...` or `mac_...` on macOS, `goog_...` on Android) |
 /// | `payments.revenuecat.subject_label` | no | a word naming what the App User ID identifies, e.g. `team` |
 ///
 /// The key is public by design: RevenueCat's SDK keys are shipped in every app

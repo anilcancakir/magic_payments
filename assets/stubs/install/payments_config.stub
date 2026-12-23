@@ -20,7 +20,7 @@ Map<String, dynamic> get paymentsConfig => {
     'driver': 'platform',
 
     // The STORE rail's credentials, read by RevenueCatStoreService on iOS, on
-    // Android and in a build installed from the Mac App Store. No other build
+    // Android and in a Mac App Store build. No other build
     // reads this block, so leaving it as-is is correct for an app that sells
     // through none of them.
     'revenuecat': {

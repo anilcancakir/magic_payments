@@ -46,7 +46,7 @@ Three arms, and the third is not optional. Drop the `dart.library.io` guard and 
 
 Every arm declares all three functions, because a conditional import resolves a whole file: each arm has to answer for every rail, even when its answer to two of them is `null`.
 
-The io arm's store answer is the only one the import alone does not decide. `dart.library.io` is also satisfied on macOS, Windows and Linux, where only a build installed from the Mac App Store can sell, so that arm asks the device question at runtime (`Platform.isIOS`, `Platform.isAndroid`, or an App Store receipt in the Mac app's bundle) before handing back a rail, and the same answer tells the driver which store it sells through. The store rail needs configuration the other two do not: see [Configuration](../getting-started/configuration.md).
+The io arm's store answer is the only one the import alone does not decide. `dart.library.io` is also satisfied on macOS, Windows and Linux, where only a Mac App Store build gets a rail, so that arm asks the device question at runtime (`Platform.isIOS`, `Platform.isAndroid`, or on macOS an App Store receipt in the bundle or the `MAGIC_PAYMENTS_MAC_APP_STORE` define) before handing back a rail, and the same answer tells the driver which store it sells through. The store rail needs configuration the other two do not: see [Configuration](../getting-started/configuration.md).
 
 ### The five reads are shared
 

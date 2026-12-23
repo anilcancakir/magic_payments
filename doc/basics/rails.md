@@ -49,7 +49,7 @@ A subscription can be sold by more than one rail: a hosted web checkout, StoreKi
 | Rail | Contract | Served by | Platform |
 |:-----|:---------|:----------|:---------|
 | Hosted web checkout and portal | `WebBillingService` | `BillingServiceWeb` | Web |
-| App Store | `StoreBillingService` | `RevenueCatStoreService` | iOS, and macOS when installed from the App Store |
+| App Store | `StoreBillingService` | `RevenueCatStoreService` | iOS, and macOS in a Mac App Store build |
 | Play Store | `StoreBillingService` | `RevenueCatStoreService` | Android |
 
 `BillingService`, the five reads, sits above all three: it answers on every platform because the backend is the authority on an entitlement regardless of which rail sold it. None of the three contracts extends another, so a build that cannot serve a rail resolves it to `null` rather than declaring a method it would refuse.
@@ -129,9 +129,17 @@ abstract class StoreBillingService {
 }
 ```
 
-`RevenueCatStoreService` implements it, and `Payments.store` is non-null on iOS, on Android and in a Mac build installed from the App Store. It stays `null` on web, on any other desktop build, on tvOS and on the fallback arm, so a purchase affordance is gated on `Payments.store != null` and not on a platform check of your own.
+`RevenueCatStoreService` implements it, and `Payments.store` is non-null on iOS, on Android and in a Mac App Store build. It stays `null` on web, on any other desktop build, on tvOS and on the fallback arm, so a purchase affordance is gated on `Payments.store != null` and not on a platform check of your own.
 
-A Mac build counts as installed from the App Store when its bundle carries the receipt the App Store and TestFlight write (`Contents/_MASReceipt/receipt`). A Developer ID build has none, and neither does one started by `flutter run`, so try a Mac purchase in a TestFlight build. On macOS the rail sells through `ManageVia.appStore`, exactly as on iOS.
+A Mac build counts as an App Store build when its bundle carries the receipt the App Store and TestFlight write (`Contents/_MASReceipt/receipt`). A Developer ID build has none, and neither does one started by `flutter run`, so try a Mac purchase in a TestFlight build. On macOS the rail sells through `ManageVia.appStore`, exactly as on iOS.
+
+A receipt can be missing in a rare install, and whether App Review launches a build with one is not certain. Without it a store build looks like one distributed another way and shows no purchase, so declare the build you upload to the App Store:
+
+```bash
+flutter build macos --dart-define=MAGIC_PAYMENTS_MAC_APP_STORE=true
+```
+
+The flag counts beside the receipt and only on macOS. Never set it on a build you distribute another way: it would offer a purchase that cannot complete.
 
 > [!WARNING]
 > Non-null does not mean configured. The driver reads `payments.revenuecat.public_sdk_key` the first time it needs the SDK and throws a `BillingException` with `BillingErrorCode.notConfigured` when that key is blank or absent, because whether a device has a store and whether you have supplied credentials for it are two different questions. See [Configuration](../getting-started/configuration.md).

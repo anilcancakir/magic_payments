@@ -30,7 +30,7 @@ Map<String, dynamic> get paymentsConfig => {
       'public_sdk_key': switch (defaultTargetPlatform) {
         TargetPlatform.iOS => '', // your appl_ key
         TargetPlatform.android => '', // your goog_ key
-        TargetPlatform.macOS => '', // your appl_ key, for a Mac App Store build
+        TargetPlatform.macOS => '', // your appl_ or mac_ key, for a Mac App Store build
         _ => '',
       },
       'subject_label': 'team',
@@ -64,7 +64,7 @@ RevenueCat issues a separate public SDK key for each store: `appl_...` for the A
 
 The stub uses `defaultTargetPlatform` rather than `Platform.isIOS`, because `dart:io` is unavailable on web and this config is compiled into every build, web included. The `_` arm covers every platform that has no store, and an empty string there is correct: nothing reads the key there.
 
-The `macOS` arm is read only in a build installed from the Mac App Store or TestFlight. A Mac build distributed any other way has no store rail, so it never reads the key and the arm can stay empty. A config published before this arm existed answers macOS from `_`: add the arm before you ship to the Mac App Store.
+The `macOS` arm takes an `appl_...` or a `mac_...` key and is read only in a Mac App Store build: one with an App Store receipt in its bundle, or one built with `--dart-define=MAGIC_PAYMENTS_MAC_APP_STORE=true` (see [Rails](../basics/rails.md#store)). A Mac build distributed any other way has no store rail, so it never reads the key and the arm can stay empty. A config published before this arm existed answers macOS from `_`: add the arm before you ship to the Mac App Store. `payments:doctor` notes a switch that has no key for macOS.
 
 A blank or absent value is refused at purchase time rather than silently. The driver logs and throws a `BillingException` with `BillingErrorCode.notConfigured`, naming the missing key, so the failure points at the config instead of surfacing as an SDK error far from its cause. `Payments.store` is still non-null on those platforms, because whether a device has a store and whether you have configured it are two different questions; the first is what the null check answers.
 

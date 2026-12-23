@@ -161,9 +161,11 @@ Future<void> upgrade() async {
 
 ## Store rail
 
-`Payments.store` is a `StoreBillingService` on iOS, on Android and in a Mac build installed from the App Store. It is `null` on web, in a Mac build distributed any other way (StoreKit cannot sell there), on Windows and Linux, and on a platform the package has never seen. It is also `null` on tvOS, which reports as iOS but has no `purchases_flutter` support, and stays so until the plugin supports it. `RevenueCatStoreService` serves the rail through `purchases_flutter`.
+`Payments.store` is a `StoreBillingService` on iOS, on Android and in a Mac App Store build. It is `null` on web, in a Mac build distributed any other way, on Windows and Linux, and on a platform the package has never seen. It is also `null` on tvOS, which reports as iOS but has no `purchases_flutter` support, and stays so until the plugin supports it. `RevenueCatStoreService` serves the rail through `purchases_flutter`.
 
-A Mac build is recognised by the receipt the App Store and TestFlight put in its bundle, so `Payments.store` is `null` under `flutter run`: try a Mac purchase in a TestFlight build. It reads the `TargetPlatform.macOS` arm of `public_sdk_key`, the `appl_...` key of the RevenueCat App Store app the Mac build belongs to. A config published before that arm existed needs it added.
+A Mac build is recognised by the receipt the App Store and TestFlight put in its bundle, so `Payments.store` is `null` under `flutter run`: try a Mac purchase in a TestFlight build. A receipt can be missing in a rare install, and whether App Review launches a build with one is not certain, so build for the Mac App Store with `--dart-define=MAGIC_PAYMENTS_MAC_APP_STORE=true`: the rail is then there without a receipt. Never set it on a build you distribute another way.
+
+A Mac build reads the `TargetPlatform.macOS` arm of `public_sdk_key`, the `appl_...` or `mac_...` key of the RevenueCat app the Mac build belongs to. A config published before that arm existed needs it added, and `payments:doctor` says so.
 
 ```dart
 import 'package:magic_payments/magic_payments.dart';

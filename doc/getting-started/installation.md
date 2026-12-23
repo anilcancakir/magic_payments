@@ -83,7 +83,7 @@ See [Configuration](./configuration.md) for every key and for why the store rail
 | `WebBillingService` (`checkout`, `swap`, `cancel`, `openPortal`) | Yes | No (`null`) | The web rail hands the customer to a hosted checkout and portal that your backend creates. |
 | `StoreBillingService` (`identify`, `purchase`, `products`, `restore`, `openStoreManagement`) | No (`null`) | Yes (`RevenueCatStoreService`) | StoreKit and Play Billing take the money, through RevenueCat. |
 
-Which rail is present is decided by the package's own conditional-import factory, not by `kIsWeb` or `Platform.is`. A build installed from the Mac App Store gets the store rail like iOS; any other macOS build, tvOS, Windows and Linux get the reads and no rail. See [Rails](../basics/rails.md) and [Drivers](../basics/drivers.md).
+Which rail is present is decided by the package's own conditional-import factory, not by `kIsWeb` or `Platform.is`. A Mac App Store build gets the store rail like iOS; any other macOS build, tvOS, Windows and Linux get the reads and no rail. See [Rails](../basics/rails.md) and [Drivers](../basics/drivers.md).
 
 <a name="cli"></a>
 ## CLI Setup
