@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **A failed RevenueCat setup reaches the caller as a `BillingException`.** The SDK is configured on first use, and `identify`, `purchase`, `products`, `restore` and `openStoreManagement` did that outside their own `try`, so a `PlatformException` from `Purchases.configure` escaped raw. It is now mapped to a `BillingErrorCode` like every other store failure, and the next call tries the setup again. `openStoreManagement` also names the code of any other `PlatformException`, where it always answered `unknown`. (`lib/src/drivers/revenuecat_store_service.dart`)
+
 ## [1.0.3] - 2026-12-01
 
 ### Fixed
