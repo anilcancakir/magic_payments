@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Added
+
+- **A Mac App Store build has a store rail.** `Payments.store` answers the RevenueCat driver, selling through `ManageVia.appStore`, when the Mac app's bundle carries the receipt the App Store and TestFlight write, or when the build declares itself with `--dart-define=MAGIC_PAYMENTS_MAC_APP_STORE=true`, for a store build that starts without a receipt. It stays `null` in any other macOS build; iOS, Android and tvOS are unchanged. The published config gains a `TargetPlatform.macOS` arm for `public_sdk_key`. (`lib/src/drivers/store_billing_service_factory.dart`, `assets/stubs/install/payments_config.stub`)
+- **`payments:doctor` notes a `public_sdk_key` switch that has no key for macOS.** The report does not fail on it. (`lib/src/cli/commands/doctor_command.dart`)
+
+### Changed
+
+- **`Payments.store` is no longer `null` in a Mac App Store build.** An app that already ships there and published its config with an earlier version has no `macOS` arm, so after the upgrade the rail is there and every purchase throws `BillingErrorCode.notConfigured`. Add the arm with your RevenueCat key before you ship the upgrade. (`lib/config/payments.dart` in your app)
+
 ## [2.0.0] - 2026-12-23
 
 ### Added

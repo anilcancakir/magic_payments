@@ -19,11 +19,11 @@ dart run magic:dowel plugin:install magic_payments
 dart run magic:dowel payments:doctor
 ```
 
-Requires Dart >=3.13, Flutter >=3.47, `magic` ^1.3.0 and a backend that serves `/billing`. The installer publishes `lib/config/payments.dart`, registers `PaymentsServiceProvider` in `lib/config/app.dart` and adds `paymentsConfig` to `configFactories` in `lib/main.dart`. On iOS and Android fill in `payments.revenuecat.public_sdk_key`. Import only the barrel: `package:magic_payments/magic_payments.dart`.
+Requires Dart >=3.13, Flutter >=3.47, `magic` ^1.3.0 and a backend that serves `/billing`. The installer publishes `lib/config/payments.dart`, registers `PaymentsServiceProvider` in `lib/config/app.dart` and adds `paymentsConfig` to `configFactories` in `lib/main.dart`. On iOS, Android and the Mac App Store fill in `payments.revenuecat.public_sdk_key`, one arm per platform. Import only the barrel: `package:magic_payments/magic_payments.dart`.
 
 ## Facade and manager rules
 
-1. Check `Payments.web` and `Payments.store` for `null` before you render a purchase affordance. A `null` rail is a build that cannot serve it: web builds have the web rail, iOS and Android have the store rail, tvOS, macOS, Windows and Linux have neither. A button rendered and then caught when it fails is the shape this package replaced.
+1. Check `Payments.web` and `Payments.store` for `null` before you render a purchase affordance. A `null` rail is a build that cannot serve it: web builds have the web rail; iOS, Android and a Mac build installed from the App Store or TestFlight have the store rail; tvOS, any other macOS build (`flutter run` included), Windows and Linux have neither. A button rendered and then caught when it fails is the shape this package replaced.
 2. Never pick a rail or a management screen with `kIsWeb` or `Platform.is*`. The rail that sold a subscription and the platform the app runs on are different facts: a subscription bought on a phone is managed in its store when the customer opens the web app.
 3. The five reads are always present on `Payments.billing` and as static methods on `Payments`. They throw `BillingException` on a failed or malformed response, and `UnsupportedPlatformException` only on a platform that is neither web nor `dart:io`.
 4. `payments.driver` accepts `platform` only. Any other value is logged as an error at boot and ignored, and `payments:configure --driver=x` exits 1. Replace a role in code with `Payments.extend(PaymentsManager.storeRole, () => MyRail())`; `extend` throws `BillingException` for a role outside `billing`, `web` and `store`.
@@ -47,13 +47,13 @@ Requires Dart >=3.13, Flutter >=3.47, `magic` ^1.3.0 and a backend that serves `
 
 ## Store rail rules
 
-1. Non-null `Payments.store` does not mean configured. A blank or absent `payments.revenuecat.public_sdk_key` throws `BillingErrorCode.notConfigured` the first time the SDK is needed. The key is RevenueCat's public one (`appl_...` for the App Store, `goog_...` for Play) and ships in the app bundle; the secret key never belongs in the client.
+1. Non-null `Payments.store` does not mean configured. A blank or absent `payments.revenuecat.public_sdk_key` throws `BillingErrorCode.notConfigured` the first time the SDK is needed. The key is RevenueCat's public one (`appl_...` for the App Store, `goog_...` for Play) and ships in the app bundle; the secret key never belongs in the client. An app on the Mac App Store needs a `TargetPlatform.macOS` arm for it in `lib/config/payments.dart`; a config published by an older version has none, and `payments:doctor` notes it. Build for the Mac App Store with `--dart-define=MAGIC_PAYMENTS_MAC_APP_STORE=true`: a store build without a receipt in its bundle has no store rail otherwise. Never set it on a build distributed another way.
 2. `purchase(productKey, {context})` returns `true` when the store completed a transaction and `false` when the customer dismissed the sheet. Neither says what `currentEntitlement()` answers next, because the backend's webhook may not have landed.
 3. The product key must equal a RevenueCat package identifier in one of your offerings. A key with none throws `productUnavailable`. `products(keys)` prices through the same lookup and omits a key the store has no product for: render it as unavailable.
 4. Render `StoreProductOffer.priceString`, not the catalogue's price: the store decides currency, tax and rounding. Show intro copy only when `introEligible` is `true`; it defaults to `false`, and an `introPrice` alone does not mean this customer may take the offer.
 5. Pass a `PurchaseContext` (`tierOrder`, `tierOfProduct`, `tierOfStoreProduct`) when the customer already holds a subscription. Play needs it to rank an upgrade against a downgrade; without it a change between Play subscriptions is refused. After a `true`, `lastChangeTiming` is `immediate`, `atRenewal` or `null` (nothing to announce).
 6. The rail refuses rather than guesses: `notIdentified`, `identityMismatch`, `managedElsewhere` (the other store sells the subscription), `unmappedActiveProduct` (a Play product nothing ranks). It does not see a web-billed subscription, so gate a store purchase on `entitlement.manageVia != ManageVia.portal`.
-7. On iOS and Android never render a link or a call to action to web checkout or the web portal: App Review Guideline 3.1.3(a) restricts steering a customer to another purchase method.
+7. On iOS, Android and the Mac App Store never render a link or a call to action to web checkout or the web portal: App Review Guideline 3.1.3(a) restricts steering a customer to another purchase method.
 
 ## StoreIdentitySync rules
 
@@ -93,7 +93,7 @@ Future<void> manageSubscription(
           // Web builds only.
           await web.openPortal();
         } else {
-          // iOS, Android and desktop have no portal call, and iOS and Android
+          // iOS, Android and desktop have no portal call, and a store build
           // must not link to the web portal: say where it is managed, no link.
         }
       case ManageVia.appStore:
@@ -102,10 +102,10 @@ Future<void> manageSubscription(
         final String? manageUrl = entitlement.manageUrl;
 
         if (store != null) {
-          // iOS and Android builds.
+          // iOS, Android and Mac App Store builds.
           await store.openStoreManagement();
         } else if (manageUrl != null) {
-          // The web app, desktop and tvOS: `Payments.store` is null there.
+          // The web app, other desktop builds and tvOS: `Payments.store` is null.
           await openUrl(manageUrl);
         } else {
           // Nothing to open: say it is managed in the App Store or Google Play,
@@ -120,7 +120,7 @@ Future<void> manageSubscription(
 }
 ```
 
-`Payments.store?.openStoreManagement()` does nothing on the web app, where `Payments.store` is `null`, so a store case never ends on a null-aware call. `openStoreManagement()` exists on iOS and Android builds only; elsewhere use `manageUrl` when the backend sent one, and otherwise only tell the customer which store manages the subscription. `manageUrl` is `null` for `portal` by design.
+`Payments.store?.openStoreManagement()` does nothing on the web app, where `Payments.store` is `null`, so a store case never ends on a null-aware call. `openStoreManagement()` exists on iOS, Android and Mac App Store builds only; elsewhere use `manageUrl` when the backend sent one, and otherwise only tell the customer which store manages the subscription. `manageUrl` is `null` for `portal` by design.
 
 Upgrade on the web rail:
 

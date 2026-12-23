@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:magic/magic.dart';
@@ -1786,10 +1788,71 @@ void main() {
     });
 
     test('a dart:io platform without a store resolves null', () {
-      // macOS, Windows and Linux all carry `dart:library.io` and none of them
-      // has StoreKit or Play Billing, so the io ARM cannot hand the driver back
-      // unconditionally: one compiled artifact serves all five platforms.
-      expect(createStoreRail(isIOS: false, isAndroid: false), isNull);
+      // Windows, Linux and a Mac build from outside the App Store all carry
+      // `dart:library.io` and none of them can sell, so the io ARM cannot hand
+      // the driver back unconditionally: one compiled artifact serves them all.
+      expect(
+        createStoreRail(isIOS: false, isAndroid: false, isMacOS: false),
+        isNull,
+      );
+    });
+
+    group('a Mac build is told apart by its App Store receipt', () {
+      late Directory bundle;
+
+      StoreBillingService? railOf({
+        required bool isMacOS,
+        bool? isDeclaredMacAppStore,
+      }) => createStoreRail(
+        isIOS: false,
+        isAndroid: false,
+        isMacOS: isMacOS,
+        executable: '${bundle.path}/Contents/MacOS/Example',
+        isDeclaredMacAppStore: isDeclaredMacAppStore,
+      );
+
+      void writeReceipt() =>
+          File('${bundle.path}/Contents/_MASReceipt/receipt')
+              .createSync(recursive: true);
+
+      setUp(() {
+        bundle = Directory.systemTemp.createTempSync('magic_payments_bundle');
+      });
+
+      tearDown(() => bundle.deleteSync(recursive: true));
+
+      test('a Mac bundle that carries one sells through the App Store', () {
+        writeReceipt();
+
+        final StoreBillingService? rail = railOf(isMacOS: true);
+
+        expect(rail, isA<RevenueCatStoreService>());
+        expect(rail!.store, ManageVia.appStore);
+      });
+
+      test('a Mac bundle without one has no rail', () {
+        expect(railOf(isMacOS: true), isNull);
+      });
+
+      test('a receipt on another platform gives no rail', () {
+        writeReceipt();
+
+        expect(railOf(isMacOS: false), isNull);
+      });
+
+      test('a Mac build that declares itself sells without a receipt', () {
+        final StoreBillingService? rail = railOf(
+          isMacOS: true,
+          isDeclaredMacAppStore: true,
+        );
+
+        expect(rail, isA<RevenueCatStoreService>());
+        expect(rail!.store, ManageVia.appStore);
+      });
+
+      test('the declaration means nothing on another platform', () {
+        expect(railOf(isMacOS: false, isDeclaredMacAppStore: true), isNull);
+      });
     });
 
     test('tvOS resolves null even though it reports iOS', () {

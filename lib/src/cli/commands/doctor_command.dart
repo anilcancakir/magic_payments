@@ -77,6 +77,11 @@ class DoctorCommand extends DowelCommand {
   static const String _pubspecPath = 'pubspec.yaml';
   static const String _packageConfigPath = '.dart_tool/package_config.json';
 
+  /// What both reports say when [storeKeyMissesMac].
+  static const String _macKeyNote =
+      'public_sdk_key has no key for macOS; every purchase in a Mac App Store '
+      'build throws notConfigured until it has one, no other build needs it';
+
   // ---------------------------------------------------------------------------
   // Checks
   // ---------------------------------------------------------------------------
@@ -186,6 +191,37 @@ class DoctorCommand extends DowelCommand {
         .any((RegExpMatch l) => (l.group(1) ?? '').trim().isNotEmpty);
 
     return anyFilled ? 'declared' : 'blank';
+  }
+
+  /// Whether the key is filled in, yet its platform switch answers nothing on
+  /// macOS: no `macOS` arm and an empty default, or an empty `macOS` arm.
+  ///
+  /// A config published before the Mac App Store had a rail looks like this, and
+  /// there every purchase in a Mac App Store build throws `notConfigured`. It is
+  /// noted and never failed, because most apps ship no such build. A blank key
+  /// already carries a note that names the Mac App Store.
+  bool storeKeyMissesMac() {
+    if (storeKeyState() != 'declared') {
+      return false;
+    }
+
+    final String value = _valueSourceFor(
+      'public_sdk_key',
+      _withoutComments(FileHelper.readFile(_abs(_configPath))),
+    )!.trim();
+    if (!value.startsWith('switch') || !value.contains('TargetPlatform.')) {
+      return false;
+    }
+
+    // The first arm that answers macOS, shared arms (`iOS || macOS`) included,
+    // up to its first comma: enough to tell an empty literal from any other
+    // expression.
+    final RegExpMatch? arm =
+        RegExp(r'TargetPlatform\.macOS\b[^,{}]*?=>\s*([^,}]*)')
+            .firstMatch(value) ??
+        RegExp(r'[{,]\s*_\s*=>\s*([^,}]*)').firstMatch(value);
+
+    return const <String?>{null, "''", '""'}.contains(arm?.group(1)?.trim());
   }
 
   /// The SOURCE TEXT of the value assigned to [key], or null when the key has
@@ -540,10 +576,13 @@ class DoctorCommand extends DowelCommand {
       out.writeln('  store rail key: $storeKey');
       if (storeKey != 'declared') {
         out.writeln(
-          '    note: iOS and Android builds read '
+          '    note: iOS, Android and Mac App Store builds read '
           "'payments.revenuecat.public_sdk_key' and throw at purchase time "
-          'without it. Web and desktop builds never read it.',
+          'without it. Web and other desktop builds never read it.',
         );
+      }
+      if (storeKeyMissesMac()) {
+        out.writeln('    note: $_macKeyNote');
       }
 
       for (final String issue in configIssues()) {
@@ -642,6 +681,9 @@ class DoctorCommand extends DowelCommand {
   /// vocabulary says `present`, so an agent reads the same three words in every
   /// report this command emits.
   ///
+  /// A key that misses macOS stays `ok` and says so in its message: it is a
+  /// fault only in an app that ships a Mac App Store build.
+  ///
   /// No checklist line and no unmet line: the human report echoes the key under
   /// its config state instead, with the note a web-only project can ignore.
   DoctorCheck _storeKeyCheck() {
@@ -652,12 +694,14 @@ class DoctorCommand extends DowelCommand {
     return DoctorCheck(
       id: 'store_rail_key',
       status: present ? DoctorCheckStatus.ok : DoctorCheckStatus.warn,
-      message: 'payments.revenuecat.public_sdk_key: $state',
+      message:
+          'payments.revenuecat.public_sdk_key: $state'
+          "${storeKeyMissesMac() ? '; $_macKeyNote' : ''}",
       fix: present
           ? null
-          : "set payments.revenuecat.public_sdk_key in $_configPath; iOS and "
-                'Android builds throw at purchase time without it, web and '
-                'desktop builds never read it',
+          : 'set payments.revenuecat.public_sdk_key in $_configPath; iOS, '
+                'Android and Mac App Store builds throw at purchase time '
+                'without it, web and other desktop builds never read it',
     );
   }
 

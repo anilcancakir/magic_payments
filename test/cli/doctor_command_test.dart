@@ -217,6 +217,83 @@ Map<String, dynamic> get paymentsConfig => {
       expect(output, isNot(contains('throw at purchase time')));
     });
 
+    group('a key switch that answers nothing on macOS', () {
+      const String note = 'has no key for macOS';
+
+      void writeKey(String value) {
+        File(at('lib/config/payments.dart')).writeAsStringSync('''
+Map<String, dynamic> get paymentsConfig => {
+  'payments': {
+    'driver': 'platform',
+    'revenuecat': {
+      'public_sdk_key': $value,
+    },
+  },
+};
+''');
+      }
+
+      for (final (String name, String arms) in <(String, String)>[
+        ('no macOS arm', "TargetPlatform.iOS => 'appl_x', _ => ''"),
+        (
+          'an empty macOS arm',
+          "TargetPlatform.iOS => 'appl_x', TargetPlatform.macOS => '', "
+              "_ => 'goog_x'",
+        ),
+        (
+          'a shared arm without macOS',
+          "TargetPlatform.iOS || TargetPlatform.android => "
+              "Env.filled('KEY', ''), _ => ''",
+        ),
+      ]) {
+        test('$name is noted and does not fail', () async {
+          writeKey('switch (defaultTargetPlatform) { $arms }');
+
+          final (code, output) = await run();
+          final payments_doctor.DoctorCheck check = command
+              .checks()
+              .singleWhere(
+                (payments_doctor.DoctorCheck check) =>
+                    check.id == 'store_rail_key',
+              );
+
+          expect(code, 0);
+          expect(output, contains('store rail key: declared'));
+          expect(output, contains(note));
+          expect(output, isNot(contains('appl_x')));
+          expect(check.status, payments_doctor.DoctorCheckStatus.ok);
+          expect(check.message, contains(note));
+        });
+      }
+
+      for (final (String name, String value) in <(String, String)>[
+        (
+          'a filled macOS arm',
+          "switch (defaultTargetPlatform) { TargetPlatform.macOS => 'appl_x', "
+              "_ => '' }",
+        ),
+        (
+          'an arm macOS shares',
+          'switch (defaultTargetPlatform) { TargetPlatform.iOS || '
+              "TargetPlatform.macOS => Env.filled('KEY', ''), _ => '' }",
+        ),
+        (
+          'a filled default arm',
+          "switch (defaultTargetPlatform) { TargetPlatform.iOS => 'appl_x', "
+              "_ => 'appl_y' }",
+        ),
+        ('a key that is no switch', "'appl_x'"),
+      ]) {
+        test('$name is not noted', () async {
+          writeKey(value);
+
+          final (_, output) = await run();
+
+          expect(output, isNot(contains(note)));
+        });
+      }
+    });
+
     test('a comment inside the block is not mistaken for the key', () async {
       // The shape a real project produces on the way to filling this in. The
       // first version of this check read raw source, so the quoted word in the

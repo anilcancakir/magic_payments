@@ -57,8 +57,8 @@ WebBillingService? createWebBillingService() => null;
 /// Resolves the STORE rail for a `dart:io` build.
 ///
 /// Delegated rather than answered here, and that delegation is the whole point:
-/// `dart.library.io` is true on macOS, Windows and Linux too, none of which has
-/// StoreKit or Play Billing, so this arm cannot hand a store driver back
-/// unconditionally. `createStoreRail` is where the device question is asked, and
-/// it still answers `null` on every platform without a store.
+/// `dart.library.io` is true on macOS, Windows and Linux too, where only a
+/// build from the Mac App Store can sell, so this arm cannot hand a store driver
+/// back unconditionally. `createStoreRail` is where the device question is
+/// asked, and it still answers `null` in every build without a store.
 StoreBillingService? createStoreBillingService() => createStoreRail();

@@ -76,9 +76,9 @@ class PaymentsManager {
 
   /// Resolved instances, keyed by role.
   ///
-  /// Only a resolved PRESENCE is held. An absent rail resolves to `null` from a
-  /// factory function that returns a literal, so re-asking costs nothing and
-  /// there is no "cached absence" state to tell apart from "never asked".
+  /// Only a resolved PRESENCE is held, so there is no "cached absence" state to
+  /// tell apart from "never asked". Re-asking for an absent rail costs a
+  /// constant, or on a Mac one look for the App Store receipt.
   final Map<String, Object> _resolved = <String, Object>{};
 
   /// The five entitlement reads, always available.
@@ -98,10 +98,11 @@ class PaymentsManager {
 
   /// The STORE rail, or `null` where this build cannot serve one.
   ///
-  /// Non-null on iOS and Android, where the RevenueCat driver serves it, and
-  /// `null` everywhere else: on web and on the stub arm there is no store to
-  /// reach, and on macOS, Windows and Linux `dart.library.io` is satisfied
-  /// without StoreKit or Play Billing being present.
+  /// Non-null on iOS, on Android and in a Mac App Store build, where the
+  /// RevenueCat driver serves it, and `null` everywhere else:
+  /// on web and on the stub arm there is no store to reach, and any other
+  /// macOS build, Windows and Linux satisfy `dart.library.io` without a store
+  /// that would sell to them.
   ///
   /// `null` is not an error and must not be logged as one, exactly as for
   /// [web]. It is the answer a caller acts on before it offers a purchase.
