@@ -19,7 +19,7 @@ dart run magic:dowel plugin:install magic_payments
 dart run magic:dowel payments:doctor
 ```
 
-Requires Dart >=3.13, Flutter >=3.47, `magic` ^1.3.0 and a backend that serves `/billing`. The installer publishes `lib/config/payments.dart`, registers `PaymentsServiceProvider` in `lib/config/app.dart` and adds `paymentsConfig` to `configFactories` in `lib/main.dart`. On iOS and Android fill in `payments.revenuecat.public_sdk_key`. Import only the barrel: `package:magic_payments/magic_payments.dart`.
+Requires Dart >=3.13, Flutter >=3.47, `magic` ^1.3.0 and a backend that serves `/billing`. The installer publishes `lib/config/payments.dart`, registers `PaymentsServiceProvider` in `lib/config/app.dart` and adds `paymentsConfig` to `configFactories` in `lib/main.dart`. On iOS, Android and the Mac App Store fill in `payments.revenuecat.public_sdk_key`, one arm per platform. Import only the barrel: `package:magic_payments/magic_payments.dart`.
 
 ## Facade and manager rules
 
@@ -53,7 +53,7 @@ Requires Dart >=3.13, Flutter >=3.47, `magic` ^1.3.0 and a backend that serves `
 4. Render `StoreProductOffer.priceString`, not the catalogue's price: the store decides currency, tax and rounding. Show intro copy only when `introEligible` is `true`; it defaults to `false`, and an `introPrice` alone does not mean this customer may take the offer.
 5. Pass a `PurchaseContext` (`tierOrder`, `tierOfProduct`, `tierOfStoreProduct`) when the customer already holds a subscription. Play needs it to rank an upgrade against a downgrade; without it a change between Play subscriptions is refused. After a `true`, `lastChangeTiming` is `immediate`, `atRenewal` or `null` (nothing to announce).
 6. The rail refuses rather than guesses: `notIdentified`, `identityMismatch`, `managedElsewhere` (the other store sells the subscription), `unmappedActiveProduct` (a Play product nothing ranks). It does not see a web-billed subscription, so gate a store purchase on `entitlement.manageVia != ManageVia.portal`.
-7. On iOS and Android never render a link or a call to action to web checkout or the web portal: App Review Guideline 3.1.3(a) restricts steering a customer to another purchase method.
+7. On iOS, Android and the Mac App Store never render a link or a call to action to web checkout or the web portal: App Review Guideline 3.1.3(a) restricts steering a customer to another purchase method.
 
 ## StoreIdentitySync rules
 
@@ -93,7 +93,7 @@ Future<void> manageSubscription(
           // Web builds only.
           await web.openPortal();
         } else {
-          // iOS, Android and desktop have no portal call, and iOS and Android
+          // iOS, Android and desktop have no portal call, and a store build
           // must not link to the web portal: say where it is managed, no link.
         }
       case ManageVia.appStore:
@@ -120,7 +120,7 @@ Future<void> manageSubscription(
 }
 ```
 
-`Payments.store?.openStoreManagement()` does nothing on the web app, where `Payments.store` is `null`, so a store case never ends on a null-aware call. `openStoreManagement()` exists on iOS and Android builds only; elsewhere use `manageUrl` when the backend sent one, and otherwise only tell the customer which store manages the subscription. `manageUrl` is `null` for `portal` by design.
+`Payments.store?.openStoreManagement()` does nothing on the web app, where `Payments.store` is `null`, so a store case never ends on a null-aware call. `openStoreManagement()` exists on iOS, Android and Mac App Store builds only; elsewhere use `manageUrl` when the backend sent one, and otherwise only tell the customer which store manages the subscription. `manageUrl` is `null` for `portal` by design.
 
 Upgrade on the web rail:
 

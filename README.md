@@ -75,7 +75,7 @@ Future<void> manageSubscription(
           // Web builds only.
           await web.openPortal();
         } else {
-          // iOS, Android and desktop have no portal call, and iOS and Android
+          // iOS, Android and desktop have no portal call, and a store build
           // must not link to the web portal: say where it is managed, no link.
         }
       case ManageVia.appStore:
@@ -121,7 +121,7 @@ The requests go through magic's `Http` facade to the base URL your app configure
 | The payment rail is down on the backend | `getPaymentMethod()` answers a `PaymentMethod` with every field null. Gate the copy on `PaymentMethod.available`, not on a null `last4`. |
 | A platform that is neither web nor `dart:io` | Every read throws `UnsupportedPlatformException`, never an empty answer. |
 
-`BillingEntitlement.manageVia` is where the subscription is managed (`portal`, `appStore`, `playStore`, `none`), and it follows the rail that sold it, not the platform the app runs on. A subscription bought on a phone is still managed in its store when the customer opens the web app, where `Payments.store` is `null`: `openStoreManagement()` exists on iOS and Android builds only, so a store case without the rail uses `BillingEntitlement.manageUrl` when the backend sent one, and otherwise only tells the customer which store manages it. `manageUrl` is `null` for `portal` by design, because `openPortal()` mints a short-lived page on web builds. The backend decides the entitlement; a `true` from a purchase or a returned checkout is a hint, so read `currentEntitlement()` again after any write.
+`BillingEntitlement.manageVia` is where the subscription is managed (`portal`, `appStore`, `playStore`, `none`), and it follows the rail that sold it, not the platform the app runs on. A subscription bought on a phone is still managed in its store when the customer opens the web app, where `Payments.store` is `null`: `openStoreManagement()` exists on iOS, Android and Mac App Store builds only, so a store case without the rail uses `BillingEntitlement.manageUrl` when the backend sent one, and otherwise only tells the customer which store manages it. `manageUrl` is `null` for `portal` by design, because `openPortal()` mints a short-lived page on web builds. The backend decides the entitlement; a `true` from a purchase or a returned checkout is a hint, so read `currentEntitlement()` again after any write.
 
 ## Web rail
 
@@ -247,7 +247,7 @@ Rules for an agent writing code against this package. Each one is a mistake that
 | Switch on `BillingException.code` | `message` is prose that differs per rail and locale. |
 | Set `StoreIdentitySync.billableId` and call `attach()` before any store purchase, then `await StoreIdentitySync.syncNow()` after `Magic.init` | `purchase` and `restore` identify on demand, but throw `notIdentified` when `billableId` is unset or answers `null` or an empty string. |
 | Never put a RevenueCat secret key in `lib/config/payments.dart` | `public_sdk_key` is the public key and ships in the app bundle. |
-| Never render a link to web checkout or the web portal on iOS or Android | App Review Guideline 3.1.3(a) restricts steering a customer to another purchase method. |
+| Never render a link to web checkout or the web portal on iOS, Android or the Mac App Store | App Review Guideline 3.1.3(a) restricts steering a customer to another purchase method. |
 | Show intro-offer copy only when `StoreProductOffer.introEligible` is `true` | An `introPrice` alone says the product has an offer, not that this customer may take it. |
 | Register a driver of your own with `Payments.extend(role, factory)`, never through `payments.driver` | `driver` accepts `platform` only, and the roles are `billing`, `web` and `store`. |
 | In a test, call `Payments.forgetDrivers()` in `tearDown` | `PaymentsManager` is a `static final` that outlives a container reset. |

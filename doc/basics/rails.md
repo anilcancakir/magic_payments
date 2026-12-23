@@ -343,7 +343,7 @@ switch (entitlement.manageVia) {
       // Web builds only.
       await web.openPortal();
     } else {
-      // iOS, Android and desktop have no portal call, and iOS and Android
+      // iOS, Android and desktop have no portal call, and a store build
       // must not link to the web portal: say where it is managed, no link.
     }
   case ManageVia.appStore:
