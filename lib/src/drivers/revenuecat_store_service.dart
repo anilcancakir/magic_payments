@@ -162,9 +162,9 @@ class RevenueCatStoreService implements StoreBillingService {
 
   @override
   Future<void> identify(String appUserId) async {
-    await ensureConfigured();
-
     try {
+      await ensureConfigured();
+
       // The rail's binding is unknown from the moment the login starts until it
       // succeeds, so the sync's repeat guard forgets it now and learns the new
       // one only below. A failed login then leaves the next sync free to bind
@@ -246,10 +246,11 @@ class RevenueCatStoreService implements StoreBillingService {
   /// level now, a lower level or another duration of the same level at renewal.
   @override
   Future<bool> purchase(String productKey, {PurchaseContext? context}) async {
-    await ensureConfigured();
     _lastChangeTiming = null;
 
     try {
+      await ensureConfigured();
+
       // 1. The webhook credits whoever the rail is bound to, so that must be
       //    the session's paying subject before anything else is asked.
       await _requirePayingSubject('purchase');
@@ -328,9 +329,9 @@ class RevenueCatStoreService implements StoreBillingService {
   Future<Map<String, StoreProductOffer>> products(
     List<String> productKeys,
   ) async {
-    await ensureConfigured();
-
     try {
+      await ensureConfigured();
+
       final Offerings offerings = await fetchOfferings();
 
       // 1. Resolved through the same lookup `purchase` uses, so the price on the
@@ -372,9 +373,9 @@ class RevenueCatStoreService implements StoreBillingService {
 
   @override
   Future<bool> restore() async {
-    await ensureConfigured();
-
     try {
+      await ensureConfigured();
+
       // A restore aliases the store receipt onto whoever the rail holds, so it
       // moves a subscription between paying subjects exactly like a purchase.
       await _requirePayingSubject('restore');
@@ -398,9 +399,9 @@ class RevenueCatStoreService implements StoreBillingService {
 
   @override
   Future<void> openStoreManagement() async {
-    await ensureConfigured();
-
     try {
+      await ensureConfigured();
+
       final String? url = await fetchManagementUrl();
       if (url == null || url.isEmpty) {
         // The rail names no surface when the account holds no store
@@ -428,6 +429,14 @@ class RevenueCatStoreService implements StoreBillingService {
       }
     } on BillingException {
       rethrow;
+    } on PlatformException catch (error) {
+      Log.error(
+        '[RevenueCatStoreService.openStoreManagement] ${error.code} $error',
+      );
+      throw BillingException(
+        'Failed to open the store subscription screen. $error',
+        code: billingCodeFor(error),
+      );
     } catch (error) {
       Log.error('[RevenueCatStoreService.openStoreManagement] $error');
       throw BillingException(
@@ -444,7 +453,9 @@ class RevenueCatStoreService implements StoreBillingService {
   ///
   /// Every method calls it, and [identify] is the first of them in an app's life
   /// (it runs on login), so a missing key surfaces there rather than under a
-  /// customer's finger on the purchase sheet.
+  /// customer's finger on the purchase sheet. Called inside each method's `try`,
+  /// because the SDK's setup can raise a `PlatformException` of its own; the
+  /// next call then tries the setup again.
   @visibleForTesting
   Future<void> ensureConfigured() async {
     if (_configured) return;

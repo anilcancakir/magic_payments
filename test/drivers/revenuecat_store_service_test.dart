@@ -1717,6 +1717,43 @@ void main() {
       );
     });
 
+    // The SDK is configured on first use, so its setup can fail inside any of
+    // the calls, and a caller catches one exception type.
+    final Map<String, Future<void> Function(RevenueCatStoreService)> calls = {
+      'identify': (rail) => rail.identify(_appUserId),
+      'purchase': (rail) => rail.purchase('pro'),
+      'products': (rail) => rail.products(['pro']),
+      'restore': (rail) => rail.restore(),
+      'openStoreManagement': (rail) => rail.openStoreManagement(),
+    };
+    for (final MapEntry<String, Future<void> Function(RevenueCatStoreService)>
+        call
+        in calls.entries) {
+      test('a failed SDK setup is typed out of ${call.key}', () async {
+        final _FakeStoreRail rail = _FakeStoreRail(
+          offerings: _catalogue(),
+          raisingOnConfigure: raised(PurchasesErrorCode.configurationError),
+        );
+
+        await expectLater(
+          call.value(rail),
+          _refusedWith(BillingErrorCode.notConfigured),
+        );
+      });
+    }
+
+    test('a failed SDK setup is tried again by the next call', () async {
+      final _FakeStoreRail rail = _FakeStoreRail(
+        raisingOnConfigure: raised(PurchasesErrorCode.networkError),
+      );
+      await expectLater(rail.restore(), _refusedWith(BillingErrorCode.network));
+
+      rail.raisingOnConfigure = null;
+      await rail.restore();
+
+      expect(rail.configured, ['appl_public_test_key']);
+    });
+
     test('a plan with no package is productUnavailable', () async {
       final _FakeStoreRail rail = _FakeStoreRail(offerings: _catalogue());
 
@@ -1796,6 +1833,7 @@ class _FakeStoreRail extends RevenueCatStoreService {
   _FakeStoreRail({
     super.store = ManageVia.appStore,
     this.offerings,
+    this.raisingOnConfigure,
     this.raisingOnLogIn,
     this.raisingOnAttributes,
     this.raisingOnOfferings,
@@ -1823,7 +1861,9 @@ class _FakeStoreRail extends RevenueCatStoreService {
 
   /// Raised from the seam each one is named for, or null to answer normally.
   ///
-  /// The login one is mutable so a test can fail one identify among several.
+  /// The setup and login ones are mutable so a test can fail one call among
+  /// several.
+  Object? raisingOnConfigure;
   Object? raisingOnLogIn;
   final Object? raisingOnAttributes;
   final Object? raisingOnOfferings;
@@ -1878,7 +1918,10 @@ class _FakeStoreRail extends RevenueCatStoreService {
   final List<String> launched = [];
 
   @override
-  Future<void> configureSdk(String apiKey) async => configured.add(apiKey);
+  Future<void> configureSdk(String apiKey) async {
+    if (raisingOnConfigure != null) throw raisingOnConfigure!;
+    configured.add(apiKey);
+  }
 
   @override
   Future<void> logInSdk(String appUserId) async {
