@@ -32,8 +32,8 @@ import '../models/purchase_context.dart';
 import '../models/store_product_offer.dart';
 import '../support/store_identity_sync.dart';
 
-/// The STORE rail against RevenueCat: StoreKit on iOS, Play Billing on Android,
-/// both through one SDK.
+/// The STORE rail against RevenueCat: StoreKit on iOS and in a Mac App Store
+/// build, Play Billing on Android, all through one SDK.
 ///
 /// Resolved by `createStoreRail` and never constructed by a consumer, because
 /// which build gets it is a capability question and the factory owns that
@@ -44,7 +44,7 @@ import '../support/store_identity_sync.dart';
 ///
 /// | Key | Required | What it is |
 /// |---|---|---|
-/// | `payments.revenuecat.public_sdk_key` | yes | the rail's PUBLIC SDK key for this platform (`appl_...` on iOS, `goog_...` on Android) |
+/// | `payments.revenuecat.public_sdk_key` | yes | the rail's PUBLIC SDK key for this platform (`appl_...` on iOS and macOS, `goog_...` on Android) |
 /// | `payments.revenuecat.subject_label` | no | a word naming what the App User ID identifies, e.g. `team` |
 ///
 /// The key is public by design: RevenueCat's SDK keys are shipped in every app

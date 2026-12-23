@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:magic/magic.dart';
@@ -1785,11 +1787,50 @@ void main() {
       expect(rail!.store, ManageVia.playStore);
     });
 
+    test('a Mac App Store build sells through the App Store', () {
+      final StoreBillingService? rail = createStoreRail(
+        isIOS: false,
+        isAndroid: false,
+        isMacAppStore: true,
+      );
+
+      expect(rail, isA<RevenueCatStoreService>());
+      expect(rail!.store, ManageVia.appStore);
+    });
+
     test('a dart:io platform without a store resolves null', () {
-      // macOS, Windows and Linux all carry `dart:library.io` and none of them
-      // has StoreKit or Play Billing, so the io ARM cannot hand the driver back
-      // unconditionally: one compiled artifact serves all five platforms.
-      expect(createStoreRail(isIOS: false, isAndroid: false), isNull);
+      // Windows, Linux and a Mac build from outside the App Store all carry
+      // `dart:library.io` and none of them can sell, so the io ARM cannot hand
+      // the driver back unconditionally: one compiled artifact serves them all.
+      expect(
+        createStoreRail(isIOS: false, isAndroid: false, isMacAppStore: false),
+        isNull,
+      );
+    });
+
+    group('a Mac build is told apart by its App Store receipt', () {
+      late Directory bundle;
+      late String executable;
+
+      setUp(() {
+        bundle = Directory.systemTemp.createTempSync('magic_payments_bundle');
+        executable = '${bundle.path}/Contents/MacOS/Example';
+      });
+
+      tearDown(() => bundle.deleteSync(recursive: true));
+
+      test('a bundle that carries one came from the App Store', () {
+        File('${bundle.path}/Contents/_MASReceipt/receipt')
+            .createSync(recursive: true);
+
+        expect(hasAppStoreReceipt(executable), isTrue);
+      });
+
+      test('a bundle without one was distributed another way', () {
+        Directory('${bundle.path}/Contents/MacOS').createSync(recursive: true);
+
+        expect(hasAppStoreReceipt(executable), isFalse);
+      });
     });
 
     test('tvOS resolves null even though it reports iOS', () {

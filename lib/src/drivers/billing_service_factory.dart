@@ -46,10 +46,11 @@ WebBillingService? createWebBillingService() => impl.createWebBillingService();
 ///
 /// The web and stub arms answer `null`, because neither has a store to reach.
 /// The io arm delegates to `createStoreRail()`, which hands back the RevenueCat
-/// driver on iOS and Android and `null` on macOS, Windows and Linux: all three
-/// desktops match the same import guard as mobile while having no StoreKit or
-/// Play Billing, so which DEVICE is running is a question the import graph
-/// cannot answer and that arm asks separately.
+/// driver on iOS, on Android and in a build installed from the Mac App Store,
+/// and `null` in any other macOS build, on Windows and on Linux: all three
+/// desktops match the same import guard as mobile, so whether this DEVICE can
+/// sell is a question the import graph cannot answer and that arm asks
+/// separately.
 ///
 /// (Deliberately without naming the guard here. This file's own test counts each
 /// guard string over the raw source, comments included, because two copies of one

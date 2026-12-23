@@ -17,7 +17,7 @@
 The plugin puts one entitlement contract in front of two kinds of payment rail: a hosted web checkout, and the platform's own in-app purchase system on iOS and Android. A consuming app asks two questions, what is this customer entitled to and where do they manage it, and the answers are rail-neutral.
 
 > [!NOTE]
-> Which rail a build has depends on its platform. Web has the web rail (`WebBillingService`) and no store rail. iOS and Android have the RevenueCat store rail (`StoreBillingService`) and no web rail. The five reads (`BillingService`) exist on every build. See [Rails](../basics/rails.md).
+> Which rail a build has depends on its platform. Web has the web rail (`WebBillingService`) and no store rail. iOS, Android and Mac App Store builds have the RevenueCat store rail (`StoreBillingService`) and no web rail. The five reads (`BillingService`) exist on every build. See [Rails](../basics/rails.md).
 
 <a name="pubdev"></a>
 ## pub.dev Dependency Setup
@@ -77,13 +77,13 @@ See [Configuration](./configuration.md) for every key and for why the store rail
 <a name="platforms"></a>
 ## Which Platform Gets Which Rail
 
-| Contract | Web | iOS and Android | Reason |
+| Contract | Web | iOS, Android and Mac App Store | Reason |
 |:---------|:----|:----------------|:-------|
 | `BillingService` (the five reads) | Yes | Yes | The backend is the authority on an entitlement whatever rail sold it, so a read never has to refuse a platform. |
 | `WebBillingService` (`checkout`, `swap`, `cancel`, `openPortal`) | Yes | No (`null`) | The web rail hands the customer to a hosted checkout and portal that your backend creates. |
 | `StoreBillingService` (`identify`, `purchase`, `products`, `restore`, `openStoreManagement`) | No (`null`) | Yes (`RevenueCatStoreService`) | StoreKit and Play Billing take the money, through RevenueCat. |
 
-Which rail is present is decided by the package's own conditional-import factory, not by `kIsWeb` or `Platform.is`. macOS, Windows and Linux get the reads and no rail. See [Rails](../basics/rails.md) and [Drivers](../basics/drivers.md).
+Which rail is present is decided by the package's own conditional-import factory, not by `kIsWeb` or `Platform.is`. A build installed from the Mac App Store gets the store rail like iOS; any other macOS build, tvOS, Windows and Linux get the reads and no rail. See [Rails](../basics/rails.md) and [Drivers](../basics/drivers.md).
 
 <a name="cli"></a>
 ## CLI Setup

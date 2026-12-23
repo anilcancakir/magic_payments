@@ -89,8 +89,9 @@ Config factory wired: ✓
 Config state:
   driver: 'platform'
   store rail key: blank
-    note: iOS and Android builds read 'payments.revenuecat.public_sdk_key' and
-    throw at purchase time without it. Web and desktop builds never read it.
+    note: iOS, Android and Mac App Store builds read
+    'payments.revenuecat.public_sdk_key' and throw at purchase time without it.
+    Web and other desktop builds never read it.
 
 ✓ Every check passed.
 ```
@@ -132,7 +133,7 @@ The human report says `declared` where the JSON says `present`; the other two wo
 - `blank` means the key is there with every platform arm empty, which is the state a project ships in first.
 - `declared` (`present` in `--json`) means at least one arm carries a value. One is enough: which arms an app needs is not this command's business.
 
-That is deliberate. The command runs on your laptop and cannot know which platform you will ship, so a web-only or desktop-only app is correct without the key and would turn red for no reason. The report carries the consequence instead: the store driver throws at purchase time when the key is missing.
+That is deliberate. The command runs on your laptop and cannot know which platform you will ship, so an app that sells through no store is correct without the key and would turn red for no reason. The report carries the consequence instead: the store driver throws at purchase time when the key is missing.
 
 The value is read as text, with comments stripped first, and never evaluated. The published stub resolves the key per platform through `defaultTargetPlatform` (see [Configuration](../getting-started/configuration.md)), so what sits on disk is Dart source rather than a literal. Stripping comments matters: a reminder such as `// TODO: paste the key from the RevenueCat dashboard` is not mistaken for a key.
 

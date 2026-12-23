@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **A Mac build installed from the App Store has a store rail.** `Payments.store` was `null` on every Mac. It now answers the RevenueCat driver, selling through `ManageVia.appStore`, when the app's bundle carries the receipt the App Store and TestFlight write, and stays `null` in any other macOS build. The published config gains a `TargetPlatform.macOS` arm for `public_sdk_key`; an app that already published its config and ships to the Mac App Store adds that arm itself, or a purchase there answers `BillingErrorCode.notConfigured`. iOS, Android and tvOS are unchanged. (`lib/src/drivers/store_billing_service_factory.dart`, `assets/stubs/install/payments_config.stub`)
+
 ## [2.0.0] - 2026-12-23
 
 ### Added

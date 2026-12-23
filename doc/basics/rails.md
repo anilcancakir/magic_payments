@@ -36,7 +36,7 @@ final StoreBillingService? store = Payments.store;
 |:---------|:---------|:-----------|
 | `Payments.billing` (and the five static reads) | `BillingService` | Every build; the reads throw only on the stub arm |
 | `Payments.web` | `WebBillingService` | Web builds, `null` elsewhere |
-| `Payments.store` | `StoreBillingService` | iOS and Android builds, `null` elsewhere (tvOS included) |
+| `Payments.store` | `StoreBillingService` | iOS, Android and Mac App Store builds, `null` elsewhere (tvOS included) |
 
 <a name="overview"></a>
 ## Overview
@@ -49,7 +49,7 @@ A subscription can be sold by more than one rail: a hosted web checkout, StoreKi
 | Rail | Contract | Served by | Platform |
 |:-----|:---------|:----------|:---------|
 | Hosted web checkout and portal | `WebBillingService` | `BillingServiceWeb` | Web |
-| App Store | `StoreBillingService` | `RevenueCatStoreService` | iOS |
+| App Store | `StoreBillingService` | `RevenueCatStoreService` | iOS, and macOS when installed from the App Store |
 | Play Store | `StoreBillingService` | `RevenueCatStoreService` | Android |
 
 `BillingService`, the five reads, sits above all three: it answers on every platform because the backend is the authority on an entitlement regardless of which rail sold it. None of the three contracts extends another, so a build that cannot serve a rail resolves it to `null` rather than declaring a method it would refuse.
@@ -129,7 +129,9 @@ abstract class StoreBillingService {
 }
 ```
 
-`RevenueCatStoreService` implements it, and `Payments.store` is non-null on iOS and Android. It stays `null` on web, on desktop, on tvOS and on the fallback arm, so a purchase affordance is gated on `Payments.store != null` and not on a platform check of your own.
+`RevenueCatStoreService` implements it, and `Payments.store` is non-null on iOS, on Android and in a Mac build installed from the App Store. It stays `null` on web, on any other desktop build, on tvOS and on the fallback arm, so a purchase affordance is gated on `Payments.store != null` and not on a platform check of your own.
+
+A Mac build counts as installed from the App Store when its bundle carries the receipt the App Store and TestFlight write (`Contents/_MASReceipt/receipt`). A Developer ID build has none, and neither does one started by `flutter run`, so try a Mac purchase in a TestFlight build. On macOS the rail sells through `ManageVia.appStore`, exactly as on iOS.
 
 > [!WARNING]
 > Non-null does not mean configured. The driver reads `payments.revenuecat.public_sdk_key` the first time it needs the SDK and throws a `BillingException` with `BillingErrorCode.notConfigured` when that key is blank or absent, because whether a device has a store and whether you have supplied credentials for it are two different questions. See [Configuration](../getting-started/configuration.md).
@@ -350,10 +352,10 @@ switch (entitlement.manageVia) {
     final String? manageUrl = entitlement.manageUrl;
 
     if (store != null) {
-      // iOS and Android builds.
+      // iOS, Android and Mac App Store builds.
       await store.openStoreManagement();
     } else if (manageUrl != null) {
-      // The web app, desktop and tvOS: `Payments.store` is null there.
+      // The web app, other desktop builds and tvOS: `Payments.store` is null.
       await openUrl(manageUrl);
     } else {
       // Nothing to open: say it is managed in the App Store or Google Play,
@@ -365,7 +367,7 @@ switch (entitlement.manageVia) {
 }
 ```
 
-The store case cannot be a null-aware call. A customer who bought on a phone and opens the web app still has a store `manageVia`, and `Payments.store` is `null` there, so `Payments.store?.openStoreManagement()` would do nothing and tell the customer nothing. `openStoreManagement()` exists on iOS and Android builds only. Without the rail, use `BillingEntitlement.manageUrl` when the backend sent one; when it did not, the package gives you nothing to open, so say which store manages the subscription and render no link. `manageUrl` is `null` for `portal` by design: the portal page is minted by `openPortal()` on web builds.
+The store case cannot be a null-aware call. A customer who bought on a phone and opens the web app still has a store `manageVia`, and `Payments.store` is `null` there, so `Payments.store?.openStoreManagement()` would do nothing and tell the customer nothing. `openStoreManagement()` exists on iOS, Android and Mac App Store builds only. Without the rail, use `BillingEntitlement.manageUrl` when the backend sent one; when it did not, the package gives you nothing to open, so say which store manages the subscription and render no link. `manageUrl` is `null` for `portal` by design: the portal page is minted by `openPortal()` on web builds.
 
 On a non-web platform, never render a link, URL or call to action pointing at web checkout or the web portal. App Review Guideline 3.1.3(a) restricts steering a customer outside the app to another purchase method, and `manageVia` being the same value on every platform for the same rail is what makes that easy to honour: there is nothing to override per platform, only per rail.
 

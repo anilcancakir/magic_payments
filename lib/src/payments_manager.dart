@@ -98,10 +98,11 @@ class PaymentsManager {
 
   /// The STORE rail, or `null` where this build cannot serve one.
   ///
-  /// Non-null on iOS and Android, where the RevenueCat driver serves it, and
-  /// `null` everywhere else: on web and on the stub arm there is no store to
-  /// reach, and on macOS, Windows and Linux `dart.library.io` is satisfied
-  /// without StoreKit or Play Billing being present.
+  /// Non-null on iOS, on Android and in a build installed from the Mac App
+  /// Store, where the RevenueCat driver serves it, and `null` everywhere else:
+  /// on web and on the stub arm there is no store to reach, and any other
+  /// macOS build, Windows and Linux satisfy `dart.library.io` without a store
+  /// that would sell to them.
   ///
   /// `null` is not an error and must not be logged as one, exactly as for
   /// [web]. It is the answer a caller acts on before it offers a purchase.

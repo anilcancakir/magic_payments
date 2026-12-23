@@ -19,9 +19,10 @@ Map<String, dynamic> get paymentsConfig => {
     // of your own, register it in code with `Payments.extend(role, factory)`.
     'driver': 'platform',
 
-    // The STORE rail's credentials, read by RevenueCatStoreService on iOS and
-    // Android. Nothing outside those two platforms reads this block, so leaving
-    // it as-is is correct for a web-only or desktop-only app.
+    // The STORE rail's credentials, read by RevenueCatStoreService on iOS, on
+    // Android and in a build installed from the Mac App Store. No other build
+    // reads this block, so leaving it as-is is correct for an app that sells
+    // through none of them.
     'revenuecat': {
       // RevenueCat issues a SEPARATE public SDK key per platform, `appl_...`
       // for the App Store app and `goog_...` for the Play app, so this is
@@ -39,6 +40,7 @@ Map<String, dynamic> get paymentsConfig => {
       'public_sdk_key': switch (defaultTargetPlatform) {
         TargetPlatform.iOS => '',
         TargetPlatform.android => '',
+        TargetPlatform.macOS => '',
         _ => '',
       },
 

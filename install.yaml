@@ -49,8 +49,8 @@ post_install:
 
     2. Review lib/config/payments.dart. `driver` stays `platform` unless you
        registered your own driver through `Payments.extend(role, factory)`. On
-       iOS and Android fill in `revenuecat.public_sdk_key`, RevenueCat's public
-       SDK key; web and desktop builds never read it.
+       iOS, Android and the Mac App Store fill in `revenuecat.public_sdk_key`,
+       RevenueCat's public SDK key; web and other desktop builds never read it.
 
     3. Point your app's API at the billing endpoints this package reads:
        GET /billing, /billing/plans, /billing/usage, /billing/invoices,

@@ -1,5 +1,6 @@
-import 'dart:io' show Platform;
+import 'dart:io' show File, Platform;
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:magic/magic.dart' show MagicPlatform;
 
 import '../contracts/store_billing_service.dart';
@@ -13,7 +14,7 @@ import 'revenuecat_store_service.dart';
 ///
 /// The conditional import in `billing_service_factory.dart` cannot separate
 /// these platforms. `dart.library.io` is true on iOS, Android, macOS, Windows
-/// and Linux, and only the first two have StoreKit or Play Billing, so ONE
+/// and Linux, and only iOS, Android and a Mac App Store build can sell, so ONE
 /// compiled artifact serves all five and the io arm cannot hand a RevenueCat
 /// driver back unconditionally. A desktop build that did would offer a purchase
 /// affordance whose only behaviour is to fail.
@@ -40,8 +41,12 @@ import 'revenuecat_store_service.dart';
 /// so it is asked first and answers `null` like any other device without a
 /// store.
 ///
-/// [isTvOS], [isIOS] and [isAndroid] exist for tests, so every answer is
-/// reachable from a host that is neither a phone nor a browser: a
+/// macOS alone does not answer it: StoreKit sells only in a build the App Store
+/// installed, so a Mac build gets the rail when [hasAppStoreReceipt] finds the
+/// receipt, and `null` when it was distributed any other way.
+///
+/// [isTvOS], [isIOS], [isAndroid] and [isMacAppStore] exist for tests, so every
+/// answer is reachable from a host that is neither a phone nor a browser: a
 /// `flutter test` run is always on a desktop, so without them only the `null`
 /// branch could ever be exercised. [isTvOS] defaults to
 /// `MagicPlatform.isTvOS`.
@@ -49,6 +54,7 @@ StoreBillingService? createStoreRail({
   bool? isTvOS,
   bool? isIOS,
   bool? isAndroid,
+  bool? isMacAppStore,
 }) {
   if (isTvOS ?? MagicPlatform.isTvOS) {
     return null;
@@ -59,6 +65,24 @@ StoreBillingService? createStoreRail({
   if (isAndroid ?? Platform.isAndroid) {
     return RevenueCatStoreService(store: ManageVia.playStore);
   }
+  if (isMacAppStore ??
+      (Platform.isMacOS && hasAppStoreReceipt(Platform.resolvedExecutable))) {
+    return RevenueCatStoreService(store: ManageVia.appStore);
+  }
 
   return null;
+}
+
+/// Whether the Mac app bundle holding [executable] carries an App Store
+/// receipt, at `Contents/_MASReceipt/receipt`.
+///
+/// The App Store and TestFlight write it when they install the app. A Developer
+/// ID build and one run from Xcode or `flutter run` start without it. The file
+/// is looked for and not validated: it decides whether a purchase is offered,
+/// never what a customer is entitled to.
+@visibleForTesting
+bool hasAppStoreReceipt(String executable) {
+  final String contents = File(executable).parent.parent.path;
+
+  return File('$contents/_MASReceipt/receipt').existsSync();
 }

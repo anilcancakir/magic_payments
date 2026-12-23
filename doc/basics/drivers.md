@@ -18,7 +18,7 @@ A driver implements the billing contracts against one platform's own transport, 
 | Arm | `createBillingService()` | `createWebBillingService()` | `createStoreBillingService()` |
 |:----|:-------------------------|:----------------------------|:------------------------------|
 | Web (`dart.library.html`) | `BillingServiceWeb` | `BillingServiceWeb` | `null` |
-| Io (`dart.library.io`) | `BillingServiceIo` | `null` | `RevenueCatStoreService` on iOS and Android, `null` elsewhere |
+| Io (`dart.library.io`) | `BillingServiceIo` | `null` | `RevenueCatStoreService` on iOS, Android and in a Mac App Store build, `null` elsewhere |
 | Stub (default) | `BillingServiceStub` | `null` | `null` |
 
 <a name="concept"></a>
@@ -46,7 +46,7 @@ Three arms, and the third is not optional. Drop the `dart.library.io` guard and 
 
 Every arm declares all three functions, because a conditional import resolves a whole file: each arm has to answer for every rail, even when its answer to two of them is `null`.
 
-The io arm's store answer is the only one the import alone does not decide. `dart.library.io` is also satisfied on macOS, Windows and Linux, none of which has StoreKit or Play Billing, so that arm asks the device question at runtime (`Platform.isIOS` or `Platform.isAndroid`) before handing back a rail, and the same answer tells the driver which store it sells through. The store rail needs configuration the other two do not: see [Configuration](../getting-started/configuration.md).
+The io arm's store answer is the only one the import alone does not decide. `dart.library.io` is also satisfied on macOS, Windows and Linux, where only a build installed from the Mac App Store can sell, so that arm asks the device question at runtime (`Platform.isIOS`, `Platform.isAndroid`, or an App Store receipt in the Mac app's bundle) before handing back a rail, and the same answer tells the driver which store it sells through. The store rail needs configuration the other two do not: see [Configuration](../getting-started/configuration.md).
 
 ### The five reads are shared
 
@@ -102,7 +102,7 @@ This is the seam a test uses to stand in for a rail without mocking a vendor SDK
 | Mistake | Fix |
 |:--------|:----|
 | Choosing a rail with `kIsWeb` or `Platform.is*` | Check `Payments.web` and `Payments.store` for `null`; the factory already answered what the build can serve |
-| Expecting a store rail on macOS, Windows, Linux or tvOS because they match `dart.library.io` | `Payments.store` is `null` there; only iOS and Android get `RevenueCatStoreService`, and tvOS, which reports as iOS, is asked first and answers `null` |
+| Expecting a store rail on Windows, Linux, tvOS or a Mac build from outside the App Store because they match `dart.library.io` | `Payments.store` is `null` there; only iOS, Android and a Mac App Store build get `RevenueCatStoreService`, and tvOS, which reports as iOS, is asked first and answers `null` |
 | Catching `UnsupportedPlatformException` to detect "no billing here" | It comes only from the stub arm, a platform the package has never seen; a missing rail is `null`, not an exception |
 | Adding a read to `BillingServiceWeb` or `BillingServiceIo` | Add it to `BillingReadsOverHttp`; the structure test fails when a driver declares its own |
 | Registering an override under a name of your own, such as `'sandbox'` | `extend` takes one of the three roles (`billing`, `web`, `store`) and throws a `BillingException` for any other |

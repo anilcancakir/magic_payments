@@ -540,9 +540,9 @@ class DoctorCommand extends DowelCommand {
       out.writeln('  store rail key: $storeKey');
       if (storeKey != 'declared') {
         out.writeln(
-          '    note: iOS and Android builds read '
+          '    note: iOS, Android and Mac App Store builds read '
           "'payments.revenuecat.public_sdk_key' and throw at purchase time "
-          'without it. Web and desktop builds never read it.',
+          'without it. Web and other desktop builds never read it.',
         );
       }
 
@@ -655,9 +655,9 @@ class DoctorCommand extends DowelCommand {
       message: 'payments.revenuecat.public_sdk_key: $state',
       fix: present
           ? null
-          : "set payments.revenuecat.public_sdk_key in $_configPath; iOS and "
-                'Android builds throw at purchase time without it, web and '
-                'desktop builds never read it',
+          : 'set payments.revenuecat.public_sdk_key in $_configPath; iOS, '
+                'Android and Mac App Store builds throw at purchase time '
+                'without it, web and other desktop builds never read it',
     );
   }
 

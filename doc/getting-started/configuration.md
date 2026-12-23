@@ -30,6 +30,7 @@ Map<String, dynamic> get paymentsConfig => {
       'public_sdk_key': switch (defaultTargetPlatform) {
         TargetPlatform.iOS => '', // your appl_ key
         TargetPlatform.android => '', // your goog_ key
+        TargetPlatform.macOS => '', // your appl_ key, for a Mac App Store build
         _ => '',
       },
       'subject_label': 'team',
@@ -41,12 +42,12 @@ Map<String, dynamic> get paymentsConfig => {
 | Key | Type | Default | Read by |
 |:----|:-----|:--------|:--------|
 | `payments.driver` | `String` | `'platform'` | `PaymentsServiceProvider.boot()` |
-| `payments.revenuecat.public_sdk_key` | `String` | none, required on iOS and Android | `RevenueCatStoreService`, on first use |
+| `payments.revenuecat.public_sdk_key` | `String` | none, required on iOS, on Android and in a Mac App Store build | `RevenueCatStoreService`, on first use |
 | `payments.revenuecat.subject_label` | `String` | none; the published file sets `'team'` | `RevenueCatStoreService`, as a subscriber attribute |
 
 `payments.driver` is `'platform'`, the only value the package serves, and it means "resolve the driver from the build", which is what the conditional-import factory does. The key exists so that choice is recorded rather than implicit. Any other value is refused by the CLI (`payments:configure --driver=x` exits 1) and reported by `payments:doctor`. If one reaches the runtime anyway, the provider logs an error and wires the platform driver regardless, because a config typo must not take an entitlement read offline.
 
-`payments.revenuecat.*` is read only by the store rail, so a web-only or desktop-only app needs none of it. `payments:doctor` reports what it finds under `public_sdk_key` without failing on it, for exactly that reason: it runs on your laptop and cannot know which build you will ship.
+`payments.revenuecat.*` is read only by the store rail, so an app that sells through no store needs none of it. `payments:doctor` reports what it finds under `public_sdk_key` without failing on it, for exactly that reason: it runs on your laptop and cannot know which build you will ship.
 
 `subject_label` is optional and names what the paying subject is. When it is set and non-empty, `identify()` records `<label>:<id>` as a subscriber attribute, so a support ticket reads "team:42" rather than a bare id. A failure to record it is logged and does not fail the identify.
 
@@ -61,7 +62,9 @@ Map<String, dynamic> get paymentsConfig => {
 
 RevenueCat issues a separate public SDK key for each store: `appl_...` for the App Store app and `goog_...` for the Play app. One shared string cannot serve both, which is why the stub resolves the value instead of stating it: `lib/config/payments.dart` is Dart, not JSON, so an expression is as valid there as a literal.
 
-The stub uses `defaultTargetPlatform` rather than `Platform.isIOS`, because `dart:io` is unavailable on web and this config is compiled into every build, web included. The `_` arm covers every platform that has no store, and an empty string there is correct: nothing outside iOS and Android reads the key.
+The stub uses `defaultTargetPlatform` rather than `Platform.isIOS`, because `dart:io` is unavailable on web and this config is compiled into every build, web included. The `_` arm covers every platform that has no store, and an empty string there is correct: nothing reads the key there.
+
+The `macOS` arm is read only in a build installed from the Mac App Store or TestFlight. A Mac build distributed any other way has no store rail, so it never reads the key and the arm can stay empty. A config published before this arm existed answers macOS from `_`: add the arm before you ship to the Mac App Store.
 
 A blank or absent value is refused at purchase time rather than silently. The driver logs and throws a `BillingException` with `BillingErrorCode.notConfigured`, naming the missing key, so the failure points at the config instead of surfacing as an SDK error far from its cause. `Payments.store` is still non-null on those platforms, because whether a device has a store and whether you have configured it are two different questions; the first is what the null check answers.
 

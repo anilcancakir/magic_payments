@@ -42,10 +42,10 @@ Future<void> manageSubscription(
         final String? manageUrl = entitlement.manageUrl;
 
         if (store != null) {
-          // iOS and Android builds.
+          // iOS, Android and Mac App Store builds.
           await store.openStoreManagement();
         } else if (manageUrl != null) {
-          // The web app, desktop and tvOS: `Payments.store` is null there.
+          // The web app, other desktop builds and tvOS: `Payments.store` is null.
           await openUrl(manageUrl);
         } else {
           // Nothing to open: say it is managed in the App Store or Google Play,
@@ -60,7 +60,7 @@ Future<void> manageSubscription(
 }
 ```
 
-`plugin:install` publishes `lib/config/payments.dart`, registers the provider and wires `paymentsConfig` into `configFactories`. On iOS and Android set `payments.revenuecat.public_sdk_key` there; web and desktop builds never read it.
+`plugin:install` publishes `lib/config/payments.dart`, registers the provider and wires `paymentsConfig` into `configFactories`. On iOS, Android and the Mac App Store set `payments.revenuecat.public_sdk_key` there; web and other desktop builds never read it.
 
 ## API
 
@@ -77,7 +77,7 @@ Future<void> manageSubscription(
 
 - The five reads run on web, iOS, Android, macOS, Windows and Linux: `GET /billing`, `/billing/plans`, `/billing/usage`, `/billing/invoices`, `/billing/payment-method` through magic's `Http` facade. On a platform that is neither web nor `dart:io` every read throws `UnsupportedPlatformException`.
 - Web rail: `Payments.web` is non-null on web builds only (`POST /billing/checkout`, `/billing/swap`, `/billing/cancel`; `GET /billing/portal`). Hosted pages open in an in-app web view.
-- Store rail: `Payments.store` is non-null on iOS and Android only, through RevenueCat. It is `null` on web, tvOS, macOS, Windows and Linux.
+- Store rail: `Payments.store` is non-null on iOS, Android and a Mac build installed from the App Store or TestFlight (recognised by its receipt), through RevenueCat. It is `null` on web, tvOS, any other macOS build, Windows and Linux.
 - The backend half is `magic-starter-laravel`'s `api/v1/billing` routes; `/billing/usage` exists there only when the app binds its usage contract.
 
 ## Rules for agents

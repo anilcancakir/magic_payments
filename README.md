@@ -31,7 +31,7 @@
 | Install | `flutter pub add magic_payments`, then `dart run magic:dowel plugin:install magic_payments` |
 | Import | `package:magic_payments/magic_payments.dart` |
 | Entry points | `Payments` (facade), `PaymentsManager`, `PaymentsServiceProvider`, `BillingService`, `WebBillingService`, `StoreBillingService`, `StoreIdentitySync`, `BillingException`; `payments:install`, `payments:configure`, `payments:doctor` (CLI) |
-| Platforms | The reads run on web, iOS, Android, macOS, Windows and Linux. The web rail exists on web builds, the store rail on iOS and Android. |
+| Platforms | The reads run on web, iOS, Android, macOS, Windows and Linux. The web rail exists on web builds, the store rail on iOS, Android and Mac App Store builds. |
 | Requires | Dart >=3.13, Flutter >=3.47, `magic` ^1.3.0, and a backend that serves the `/billing` endpoints |
 | Dependencies | `magic`, `purchases_flutter` (store rail); dowel runs the commands |
 | License | MIT |
@@ -45,7 +45,7 @@ dart run magic:dowel plugin:install magic_payments
 
 `plugin:install` applies the bundled `install.yaml`: it publishes `lib/config/payments.dart`, registers `PaymentsServiceProvider` in `lib/config/app.dart` and adds `paymentsConfig` to the `configFactories` of `lib/main.dart`. `dart run magic:dowel payments:install` applies the same plan again, and `--dry-run` shows it without writing.
 
-On iOS and Android fill in `payments.revenuecat.public_sdk_key` (RevenueCat's public SDK key, `appl_...` for the App Store and `goog_...` for Play) in `lib/config/payments.dart`. Web and desktop builds never read it. Check the wiring:
+On iOS, Android and the Mac App Store fill in `payments.revenuecat.public_sdk_key` (RevenueCat's public SDK key, `appl_...` for the App Store and `goog_...` for Play) in `lib/config/payments.dart`. Web and other desktop builds never read it. Check the wiring:
 
 ```bash
 dart run magic:dowel payments:doctor
@@ -84,10 +84,10 @@ Future<void> manageSubscription(
         final String? manageUrl = entitlement.manageUrl;
 
         if (store != null) {
-          // iOS and Android builds.
+          // iOS, Android and Mac App Store builds.
           await store.openStoreManagement();
         } else if (manageUrl != null) {
-          // The web app, desktop and tvOS: `Payments.store` is null there.
+          // The web app, other desktop builds and tvOS: `Payments.store` is null.
           await openUrl(manageUrl);
         } else {
           // Nothing to open: say it is managed in the App Store or Google Play,
@@ -161,7 +161,9 @@ Future<void> upgrade() async {
 
 ## Store rail
 
-`Payments.store` is a `StoreBillingService` on iOS and Android and `null` on web, on tvOS (which reports as iOS but has no `purchases_flutter` support), on macOS, Windows and Linux, and on a platform the package has never seen. `RevenueCatStoreService` serves it through `purchases_flutter`.
+`Payments.store` is a `StoreBillingService` on iOS, on Android and in a Mac build installed from the App Store. It is `null` on web, in a Mac build distributed any other way (StoreKit cannot sell there), on Windows and Linux, and on a platform the package has never seen. It is also `null` on tvOS, which reports as iOS but has no `purchases_flutter` support, and stays so until the plugin supports it. `RevenueCatStoreService` serves the rail through `purchases_flutter`.
+
+A Mac build is recognised by the receipt the App Store and TestFlight put in its bundle, so `Payments.store` is `null` under `flutter run`: try a Mac purchase in a TestFlight build. It reads the `TargetPlatform.macOS` arm of `public_sdk_key`, the `appl_...` key of the RevenueCat App Store app the Mac build belongs to. A config published before that arm existed needs it added.
 
 ```dart
 import 'package:magic_payments/magic_payments.dart';
