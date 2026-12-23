@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-24
+
 ### Added
 
 - **A Mac App Store build has a store rail.** `Payments.store` answers the RevenueCat driver, selling through `ManageVia.appStore`, when the Mac app's bundle carries the receipt the App Store and TestFlight write, or when the build declares itself with `--dart-define=MAGIC_PAYMENTS_MAC_APP_STORE=true`, for a store build that starts without a receipt. It stays `null` in any other macOS build; iOS, Android and tvOS are unchanged. The published config gains a `TargetPlatform.macOS` arm for `public_sdk_key`. (`lib/src/drivers/store_billing_service_factory.dart`, `assets/stubs/install/payments_config.stub`)
