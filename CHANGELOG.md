@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **`StoreProductOffer.pricePerMonthString` is what a store price comes to a month.** A page that sells a quarterly or annual plan can show it beside the price in the store SDK's own format and rounding, where the numeric `price` is not for display. It is `null` when the SDK gives none, as for a product that does not renew. (`lib/src/models/store_product_offer.dart`, `lib/src/drivers/revenuecat_store_service.dart`) [#52](https://github.com/anilcancakir/magic_payments/issues/52)
+
 ## [2.1.0] - 2026-12-24
 
 ### Added

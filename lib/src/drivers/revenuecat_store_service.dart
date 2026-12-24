@@ -913,6 +913,7 @@ class RevenueCatStoreService implements StoreBillingService {
     priceString: product.priceString,
     currencyCode: product.currencyCode,
     price: product.price,
+    pricePerMonthString: product.pricePerMonthString,
     subscriptionPeriod: product.subscriptionPeriod,
     introPrice: product.introductoryPrice?.price,
     introPriceString: product.introductoryPrice?.priceString,
