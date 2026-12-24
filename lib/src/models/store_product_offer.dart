@@ -36,10 +36,10 @@ class StoreProductOffer {
   /// as a savings figure; not for display.
   final double price;
 
-  /// What the price comes to a month, formatted by the store SDK like
-  /// [priceString] (`'₺108,33'`), ready to render beside a quarterly or annual
-  /// price. `null` when the SDK gives none, as for a product that does not
-  /// renew: leave the figure out then, never build one from [price].
+  /// What the price comes to a month, formatted by the store SDK
+  /// (`'₺108,33'`), ready to render beside a quarterly or annual price. `null`
+  /// when the SDK gives none, as for a product that is not a subscription:
+  /// leave the figure out then, never build one from [price].
   final String? pricePerMonthString;
 
   /// The ISO 8601 billing period of a subscription (`'P1M'`, `'P3M'`, `'P1Y'`), or
