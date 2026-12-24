@@ -1,16 +1,22 @@
 import 'dart:io';
 
-import 'package:test/test.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:magic/magic.dart';
+import 'package:magic_payments/magic_payments.dart';
+import 'package:magic_payments/src/drivers/billing_service_io.dart';
 
-/// The five reads, and the gate that keeps them in ONE place.
+import '../test_helper.dart';
+
+/// The five reads: what a failed one tells its caller, and the gate that keeps
+/// them in ONE place.
 ///
-/// These assertions read source text rather than calling anything, and that is
+/// The gate reads source text rather than calling anything, and that is
 /// deliberate: the property under test is structural. A conditional import
 /// compiles exactly one driver arm per target, so two copies of a read method
 /// can never be observed disagreeing by any test, on any platform, however many
-/// of them run. The duplication that prompted this file was 106 lines in each
-/// arm differing by a single line wrap, and it was invisible to a green analyze,
-/// a green format check and 184 passing tests at once.
+/// of them run. The duplication that prompted it was 106 lines in each arm
+/// differing by a single line wrap, and it was invisible to a green analyze, a
+/// green format check and 184 passing tests at once.
 void main() {
   const String mixinPath = 'lib/src/drivers/billing_reads_over_http.dart';
   const String ioPath = 'lib/src/drivers/billing_service_io.dart';
@@ -93,5 +99,98 @@ void main() {
         expect(raw, isNot(contains(seam)));
       }
     });
+  });
+
+  group('a failed read says why', () {
+    final BillingServiceIo driver = BillingServiceIo();
+    late FakeLogManager log;
+
+    // Each read with the path it asks for and the sentence it throws when the
+    // answer carries none of its own.
+    final Map<String, (String, String, Future<Object> Function())> calls = {
+      'currentEntitlement': (
+        '/billing',
+        'Failed to load the billing entitlement.',
+        driver.currentEntitlement,
+      ),
+      'getPlans': (
+        '/billing/plans',
+        'Failed to load the plan catalog.',
+        driver.getPlans,
+      ),
+      'getUsage': ('/billing/usage', 'Failed to load usage.', driver.getUsage),
+      'getInvoices': (
+        '/billing/invoices',
+        'Failed to load invoices.',
+        driver.getInvoices,
+      ),
+      'getPaymentMethod': (
+        '/billing/payment-method',
+        'Failed to load the payment method.',
+        driver.getPaymentMethod,
+      ),
+    };
+
+    const List<(int, BillingErrorCode, String)> answers = [
+      (404, BillingErrorCode.notServed, 'debug'),
+      (405, BillingErrorCode.notServed, 'debug'),
+      (500, BillingErrorCode.unknown, 'error'),
+      (0, BillingErrorCode.network, 'error'),
+    ];
+
+    Matcher throwsBilling(BillingErrorCode code, String message) {
+      return throwsA(
+        isA<BillingException>()
+            .having((e) => e.code, 'code', code)
+            .having((e) => e.message, 'message', message),
+      );
+    }
+
+    setUp(() => log = Log.fake());
+
+    tearDown(() {
+      Http.unfake();
+      Log.unfake();
+      resetPaymentsState();
+    });
+
+    for (final MapEntry(key: method, value: (path, fallback, read))
+        in calls.entries) {
+      for (final (status, code, level) in answers) {
+        test('$method answered with $status is ${code.name}', () async {
+          // Status 0 is magic's "no answer came back", so it carries no body.
+          final String message = status == 0 ? fallback : 'Refused.';
+          Http.fake({
+            path: Http.response(
+              status == 0 ? null : {'message': message},
+              status,
+            ),
+          });
+
+          await expectLater(read(), throwsBilling(code, message));
+
+          expect(log.entries.single.level, level);
+          expect(
+            log.entries.single.message,
+            startsWith('[BillingServiceIo.$method]'),
+          );
+        });
+      }
+
+      test('$method answered with a malformed 200 stays unknown', () async {
+        Http.fake({path: Http.response('<html></html>')});
+
+        await expectLater(
+          read(),
+          throwsA(
+            isA<BillingException>().having(
+              (e) => e.code,
+              'code',
+              BillingErrorCode.unknown,
+            ),
+          ),
+        );
+      });
+    }
   });
 }

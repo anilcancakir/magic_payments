@@ -52,6 +52,10 @@ enum BillingErrorCode {
   /// nothing changed. The card works; it is the confirmation that is missing.
   paymentRequiresAction,
 
+  /// The backend answered that it has no such route (404 or 405), as one with
+  /// its billing feature off does.
+  notServed,
+
   /// The request never reached the rail or its answer never came back.
   network,
 
