@@ -272,7 +272,7 @@ On Android a product change is passed to Play with the proration the context imp
 
 Switch on `BillingException.code`, never on `message`, which is prose that differs per rail and per locale. The code is client-side only and is never encoded to the wire; a driver translates a producer's own refusal code into one (`product_not_sellable` is `productUnavailable`). A failure no driver named is `unknown`.
 
-A read that is answered 404 or 405 is `notServed`, and is logged at debug level rather than as an error. A read that gets no answer is `network`. Every other failed read is `unknown`, a success with a body of the wrong shape included.
+A read that is answered 404 or 405 is `notServed`, and is logged at debug level rather than as an error. A read that gets no answer is `network`. Every other failed read is `unknown`, a success with a body of the wrong shape included. A 404 is not always a missing route: a team-billed `magic-starter-laravel` backend also answers it to a caller with no current team they belong to, on every read but `getPlans()`, so `notServed` covers that caller too.
 
 | `BillingErrorCode` | Meaning |
 |:-------------------|:--------|
