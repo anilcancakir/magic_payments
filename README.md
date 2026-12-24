@@ -117,7 +117,7 @@ The requests go through magic's `Http` facade to the base URL your app configure
 | Situation | What happens |
 |-----------|--------------|
 | A non-success response, or a body of the wrong shape | The read throws `BillingException` with `BillingErrorCode.unknown`. A non-success response also sets `statusCode`. |
-| A 404 or 405: the backend has no such route, as one with its billing feature off does | `BillingException.notServed` is `true`, and the failure is logged at debug level rather than as an error. |
+| A 404 or 405: the backend has no such route, as one with its billing feature off, or a team-billed caller has no current team (every read but `getPlans()`) | `BillingException.notServed` is `true`, and the failure is logged at debug level rather than as an error. |
 | No answer came back | `BillingErrorCode.network`, with a null `statusCode`. |
 | The backend serves no `/billing/usage` route | `getUsage()` throws with `notServed` `true`. `magic-starter-laravel` registers that route only when the app binds its usage contract. |
 | The payment rail is down on the backend | `getPaymentMethod()` answers a `PaymentMethod` with every field null. Gate the copy on `PaymentMethod.available`, not on a null `last4`. |
