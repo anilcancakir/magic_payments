@@ -182,7 +182,9 @@ final Map<String, StoreProductOffer> offers = await store.products(
 final StoreProductOffer? annual = offers['pro_annual'];
 ```
 
-A store build renders the store's figures, not the catalogue's, because the store decides currency, tax and rounding and its sheet will show them. A `StoreProductOffer` carries `priceString` (already localised), `currencyCode`, `price`, an ISO `subscriptionPeriod` and the intro-price fields (`introPrice`, `introPriceString`, `introPeriod`). A key the store has no product for is absent from the map; render that product as unavailable rather than guessing a price. `products()` resolves through the same offering packages `purchase` uses, so a key it prices is a key a purchase can buy.
+A store build renders the store's figures, not the catalogue's, because the store decides currency, tax and rounding and its sheet will show them. A `StoreProductOffer` carries `priceString` (already localised), `currencyCode`, `price`, `pricePerMonthString`, an ISO `subscriptionPeriod` and the intro-price fields (`introPrice`, `introPriceString`, `introPeriod`). A key the store has no product for is absent from the map; render that product as unavailable rather than guessing a price. `products()` resolves through the same offering packages `purchase` uses, so a key it prices is a key a purchase can buy.
+
+`pricePerMonthString` is what a quarterly or annual price comes to a month ("₺1.299,99 a year, ₺108,33 a month"), formatted by the store SDK. It is `null` when the SDK gives none, as for a product that is not a subscription: leave the figure out then.
 
 `introEligible` says whether this customer may take the intro offer, and defaults to `false`: show intro copy ("Free for 14 days, then ...") only when it is `true`, and the plain price otherwise. An `introPrice` alone says the product has an offer, not that the customer may take it. The rule is per store, read off `store`:
 

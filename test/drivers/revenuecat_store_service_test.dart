@@ -55,6 +55,7 @@ Map<String, dynamic> _packageJson(
   String period = 'P1M',
   double price = 29.0,
   String priceString = r'$29.00',
+  String? pricePerMonthString,
   Map<String, Object>? introPrice,
 }) => {
   'identifier': identifier,
@@ -65,6 +66,7 @@ Map<String, dynamic> _packageJson(
     'title': 'Pro',
     'price': price,
     'priceString': priceString,
+    'pricePerMonthString': pricePerMonthString,
     'currencyCode': 'USD',
     'introPrice': introPrice,
     'discounts': null,
@@ -700,6 +702,7 @@ void main() {
           period: 'P1Y',
           price: 349.99,
           priceString: '₺349,99',
+          pricePerMonthString: '₺29,16',
           introPrice: _introPriceJson,
         ),
       ]);
@@ -719,11 +722,20 @@ void main() {
       final StoreProductOffer offer = offers['pro_annual']!;
       expect(offer.price, 349.99);
       expect(offer.priceString, '₺349,99');
+      expect(offer.pricePerMonthString, '₺29,16');
       expect(offer.currencyCode, 'USD');
       expect(offer.subscriptionPeriod, 'P1Y');
       expect(offer.introPrice, 0.0);
       expect(offer.introPriceString, r'$0.00');
       expect(offer.introPeriod, 'P2W');
+    });
+
+    test('a product the SDK gives no monthly price for carries none', () async {
+      final _FakeStoreRail rail = _FakeStoreRail(offerings: _catalogue());
+
+      final StoreProductOffer offer = (await rail.products(['pro']))['pro']!;
+
+      expect(offer.pricePerMonthString, isNull);
     });
 
     test('a product with no introductory offer carries none', () async {
