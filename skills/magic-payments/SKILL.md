@@ -25,7 +25,7 @@ Requires Dart >=3.13, Flutter >=3.47, `magic` ^1.3.0 and a backend that serves `
 
 1. Check `Payments.web` and `Payments.store` for `null` before you render a purchase affordance. A `null` rail is a build that cannot serve it: web builds have the web rail; iOS, Android and a Mac build installed from the App Store or TestFlight have the store rail; tvOS, any other macOS build (`flutter run` included), Windows and Linux have neither. A button rendered and then caught when it fails is the shape this package replaced.
 2. Never pick a rail or a management screen with `kIsWeb` or `Platform.is*`. The rail that sold a subscription and the platform the app runs on are different facts: a subscription bought on a phone is managed in its store when the customer opens the web app.
-3. The five reads are always present on `Payments.billing` and as static methods on `Payments`. They throw `BillingException` on a failed or malformed response, and `UnsupportedPlatformException` only on a platform that is neither web nor `dart:io`.
+3. The five reads are always present on `Payments.billing` and as static methods on `Payments`. They throw `BillingException` on a failed or malformed response, and `UnsupportedPlatformException` only on a platform that is neither web nor `dart:io`. The code is `notServed` for a 404 or 405 (the backend has no such route, as with its billing feature off: say billing is not available, not that loading failed), `network` when no answer came back, and `unknown` otherwise.
 4. `payments.driver` accepts `platform` only. Any other value is logged as an error at boot and ignored, and `payments:configure --driver=x` exits 1. Replace a role in code with `Payments.extend(PaymentsManager.storeRole, () => MyRail())`; `extend` throws `BillingException` for a role outside `billing`, `web` and `store`.
 5. Register the provider before the first `Payments` call. `boot()` resolves the driver once and logs which rails exist.
 
@@ -63,7 +63,7 @@ Requires Dart >=3.13, Flutter >=3.47, `magic` ^1.3.0 and a backend that serves `
 
 ## Errors
 
-Switch on `BillingException.code`, a `BillingErrorCode`, and never on `message`: the message is prose that differs per rail and locale. The code is client side only and never crosses the wire. Codes: `notConfigured`, `notIdentified`, `identityMismatch`, `managedElsewhere`, `unmappedActiveProduct`, `productUnavailable`, `pending`, `receiptInUse`, `alreadyOwned`, `paymentDeclined`, `paymentRequiresAction`, `network`, `store`, `unknown`. `pending` is a store purchase that has not settled, not a failure to retry.
+Switch on `BillingException.code`, a `BillingErrorCode`, and never on `message`: the message is prose that differs per rail and locale. The code is client side only and never crosses the wire. Codes: `notConfigured`, `notIdentified`, `identityMismatch`, `managedElsewhere`, `unmappedActiveProduct`, `productUnavailable`, `pending`, `receiptInUse`, `alreadyOwned`, `paymentDeclined`, `paymentRequiresAction`, `notServed`, `network`, `store`, `unknown`. `pending` is a store purchase that has not settled, not a failure to retry.
 
 ## Command line
 

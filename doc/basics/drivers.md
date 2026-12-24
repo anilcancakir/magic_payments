@@ -64,6 +64,8 @@ A conditional import compiles exactly one arm per target, so no analyzer run and
 
 The log prefix comes from `runtimeType`, so a line still names the concrete driver that made the call (`[BillingServiceWeb.getUsage]`).
 
+A read that is not answered with a success throws a `BillingException`: `notServed` for a 404 or 405, which is logged at debug level, `network` when no answer came back, and `unknown` for anything else. See [Rails](./rails.md#errors).
+
 `PaymentsManager` resolves these three functions lazily, the first time a role is read, and `PaymentsServiceProvider.boot()` reads them once so the choice is logged at boot. That is what makes `Payments.web` and `Payments.store` resolve to a real rail or to `null` without a `kIsWeb` check anywhere above the factory. See [Payments Manager](../architecture/payments-manager.md).
 
 <a name="web-driver"></a>
