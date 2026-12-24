@@ -4,7 +4,7 @@
 
 ### Added
 
-- **BREAKING: `BillingErrorCode.notServed`, a billing read the backend has no route for.** All five reads throw it on a 404 or 405, which is what a backend with its billing feature off answers, where they threw `unknown`, and they log it at debug level instead of error. An app with an exhaustive `switch` over `BillingErrorCode` has to add the new case, and `magic_starter` up to 2.1.0 does not compile with it. (`lib/src/enums/billing_error_code.dart`, `lib/src/drivers/billing_reads_over_http.dart`)
+- **`BillingException.statusCode` and `BillingException.notServed`.** A refused billing read carries the HTTP status the backend answered with, and `notServed` is `true` for a 404 or 405, which is what a backend with its billing feature off answers. All five reads log that case at debug level instead of error. (`lib/src/exceptions/billing_exception.dart`, `lib/src/drivers/billing_reads_over_http.dart`)
 
 ### Changed
 

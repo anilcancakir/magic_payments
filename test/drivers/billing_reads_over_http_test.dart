@@ -105,43 +105,62 @@ void main() {
     final BillingServiceIo driver = BillingServiceIo();
     late FakeLogManager log;
 
-    // Each read with the path it asks for and the sentence it throws when the
-    // answer carries none of its own.
-    final Map<String, (String, String, Future<Object> Function())> calls = {
+    // Each read with the path it asks for, the sentence it throws when the
+    // answer carries none of its own, and the one for a body of the wrong shape.
+    final Map<String, (String, String, String, Future<Object> Function())>
+    calls = {
       'currentEntitlement': (
         '/billing',
         'Failed to load the billing entitlement.',
+        'Malformed billing entitlement response.',
         driver.currentEntitlement,
       ),
       'getPlans': (
         '/billing/plans',
         'Failed to load the plan catalog.',
+        'Malformed plan catalog response.',
         driver.getPlans,
       ),
-      'getUsage': ('/billing/usage', 'Failed to load usage.', driver.getUsage),
+      'getUsage': (
+        '/billing/usage',
+        'Failed to load usage.',
+        'Malformed usage response.',
+        driver.getUsage,
+      ),
       'getInvoices': (
         '/billing/invoices',
         'Failed to load invoices.',
+        'Malformed invoices response.',
         driver.getInvoices,
       ),
       'getPaymentMethod': (
         '/billing/payment-method',
         'Failed to load the payment method.',
+        'Malformed payment method response.',
         driver.getPaymentMethod,
       ),
     };
 
-    const List<(int, BillingErrorCode, String)> answers = [
-      (404, BillingErrorCode.notServed, 'debug'),
-      (405, BillingErrorCode.notServed, 'debug'),
-      (500, BillingErrorCode.unknown, 'error'),
-      (0, BillingErrorCode.network, 'error'),
+    // The status answered, then the code, statusCode and notServed the caller
+    // reads off the exception, and the level the failure is logged at.
+    const List<(int, BillingErrorCode, int?, bool, String)> answers = [
+      (404, BillingErrorCode.unknown, 404, true, 'debug'),
+      (405, BillingErrorCode.unknown, 405, true, 'debug'),
+      (500, BillingErrorCode.unknown, 500, false, 'error'),
+      (0, BillingErrorCode.network, null, false, 'error'),
     ];
 
-    Matcher throwsBilling(BillingErrorCode code, String message) {
+    Matcher throwsBilling({
+      required BillingErrorCode code,
+      required int? statusCode,
+      required bool notServed,
+      required String message,
+    }) {
       return throwsA(
         isA<BillingException>()
             .having((e) => e.code, 'code', code)
+            .having((e) => e.statusCode, 'statusCode', statusCode)
+            .having((e) => e.notServed, 'notServed', notServed)
             .having((e) => e.message, 'message', message),
       );
     }
@@ -154,10 +173,12 @@ void main() {
       resetPaymentsState();
     });
 
-    for (final MapEntry(key: method, value: (path, fallback, read))
+    for (final MapEntry(key: method, value: (path, fallback, malformed, read))
         in calls.entries) {
-      for (final (status, code, level) in answers) {
-        test('$method answered with $status is ${code.name}', () async {
+      for (final (status, code, statusCode, notServed, level) in answers) {
+        final String outcome = notServed ? 'not served' : code.name;
+
+        test('$method answered with $status is $outcome', () async {
           // Status 0 is magic's "no answer came back", so it carries no body.
           final String message = status == 0 ? fallback : 'Refused.';
           Http.fake({
@@ -167,7 +188,15 @@ void main() {
             ),
           });
 
-          await expectLater(read(), throwsBilling(code, message));
+          await expectLater(
+            read(),
+            throwsBilling(
+              code: code,
+              statusCode: statusCode,
+              notServed: notServed,
+              message: message,
+            ),
+          );
 
           expect(log.entries.single.level, level);
           expect(
@@ -182,14 +211,15 @@ void main() {
 
         await expectLater(
           read(),
-          throwsA(
-            isA<BillingException>().having(
-              (e) => e.code,
-              'code',
-              BillingErrorCode.unknown,
-            ),
+          throwsBilling(
+            code: BillingErrorCode.unknown,
+            statusCode: null,
+            notServed: false,
+            message: malformed,
           ),
         );
+
+        expect(log.entries, isEmpty);
       });
     }
   });

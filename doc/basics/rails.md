@@ -272,7 +272,7 @@ On Android a product change is passed to Play with the proration the context imp
 
 Switch on `BillingException.code`, never on `message`, which is prose that differs per rail and per locale. The code is client-side only and is never encoded to the wire; a driver translates a producer's own refusal code into one (`product_not_sellable` is `productUnavailable`). A failure no driver named is `unknown`.
 
-A read that is answered 404 or 405 is `notServed`, and is logged at debug level rather than as an error. A read that gets no answer is `network`. Every other failed read is `unknown`, a success with a body of the wrong shape included. A 404 is not always a missing route: a team-billed `magic-starter-laravel` backend also answers it to a caller with no current team they belong to, on every read but `getPlans()`, so `notServed` covers that caller too.
+A read that gets no answer is `network`; every other failed read is `unknown`, a success with a body of the wrong shape included. A refused read also carries the HTTP status in `BillingException.statusCode`, and `BillingException.notServed` is `true` for a 404 or 405, which is logged at debug level rather than as an error. A 404 is not always a missing route: a team-billed `magic-starter-laravel` backend also answers it to a caller with no current team they belong to, on every read but `getPlans()`, so `notServed` is `true` for that caller too.
 
 | `BillingErrorCode` | Meaning |
 |:-------------------|:--------|
@@ -287,7 +287,6 @@ A read that is answered 404 or 405 is `notServed`, and is logged at debug level 
 | `alreadyOwned` | the customer already holds the product |
 | `paymentDeclined` | a plan change charged at once was declined by the card; nothing changed (web rail) |
 | `paymentRequiresAction` | a plan change charged at once needs the card holder to confirm (3D Secure); nothing changed (web rail) |
-| `notServed` | the backend answered that it has no such route (404 or 405), as one with its billing feature off does (reads only) |
 | `network` | the request or its answer never arrived |
 | `store` | the store refused for a reason none of the above names |
 | `unknown` | no cause named |

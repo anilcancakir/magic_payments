@@ -15,13 +15,30 @@ class BillingException implements Exception {
   ///
   /// [code] defaults to [BillingErrorCode.unknown], so a throw site that names
   /// no cause never claims one.
-  const BillingException(this.message, {this.code = BillingErrorCode.unknown});
+  const BillingException(
+    this.message, {
+    this.code = BillingErrorCode.unknown,
+    this.statusCode,
+  });
 
   /// A human-readable description of the failure.
   final String message;
 
   /// Why the call failed, as a case a caller can branch on.
   final BillingErrorCode code;
+
+  /// The HTTP status the backend refused a read with.
+  ///
+  /// Null when no answer came back, when a success carried a body of the wrong
+  /// shape, and for a failure that is not an HTTP read.
+  final int? statusCode;
+
+  /// Whether the backend answered that it has no such route (404 or 405), as
+  /// one with its billing feature off does.
+  ///
+  /// A team-billed `magic-starter-laravel` backend also answers 404 to a caller
+  /// with no current team they belong to, on every read but the plan catalogue.
+  bool get notServed => statusCode == 404 || statusCode == 405;
 
   @override
   String toString() => 'BillingException: $message';

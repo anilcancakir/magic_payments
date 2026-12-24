@@ -18,7 +18,6 @@ void main() {
         BillingErrorCode.alreadyOwned,
         BillingErrorCode.paymentDeclined,
         BillingErrorCode.paymentRequiresAction,
-        BillingErrorCode.notServed,
         BillingErrorCode.network,
         BillingErrorCode.store,
         BillingErrorCode.unknown,

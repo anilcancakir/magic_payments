@@ -52,12 +52,6 @@ enum BillingErrorCode {
   /// nothing changed. The card works; it is the confirmation that is missing.
   paymentRequiresAction,
 
-  /// The backend answered that it has no such route (404 or 405), as one with
-  /// its billing feature off does. A team-billed `magic-starter-laravel`
-  /// backend also answers 404 to a caller with no current team they belong to,
-  /// on every read but the plan catalogue.
-  notServed,
-
   /// The request never reached the rail or its answer never came back.
   network,
 

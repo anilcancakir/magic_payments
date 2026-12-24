@@ -161,20 +161,21 @@ mixin BillingReadsOverHttp implements BillingService {
     required String method,
     required String fallback,
   }) {
-    final BillingErrorCode code = switch (response.statusCode) {
-      404 || 405 => BillingErrorCode.notServed,
-      // No answer came back.
-      0 => BillingErrorCode.network,
-      _ => BillingErrorCode.unknown,
-    };
+    // magic reports status 0 when no answer came back.
+    final bool unanswered = response.statusCode == 0;
+    final BillingException failure = BillingException(
+      response.errorMessage ?? fallback,
+      code: unanswered ? BillingErrorCode.network : BillingErrorCode.unknown,
+      statusCode: unanswered ? null : response.statusCode,
+    );
 
     final String line = '[$runtimeType.$method] ${response.errorMessage}';
-    if (code == BillingErrorCode.notServed) {
+    if (failure.notServed) {
       Log.debug(line);
     } else {
       Log.error(line);
     }
 
-    return BillingException(response.errorMessage ?? fallback, code: code);
+    return failure;
   }
 }
