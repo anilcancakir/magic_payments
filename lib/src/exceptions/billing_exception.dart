@@ -29,8 +29,9 @@ class BillingException implements Exception {
 
   /// The HTTP status the backend refused a read with.
   ///
-  /// Null when no answer came back, when a success carried a body of the wrong
-  /// shape, and for a failure that is not an HTTP read.
+  /// Null when no answer came back or its JSON could not be decoded, when a
+  /// success carried a body of the wrong shape, and for a failure that is not
+  /// an HTTP read.
   final int? statusCode;
 
   /// Whether the backend answered that it has no such route (404 or 405), as
