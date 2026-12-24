@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- **`BillingException.statusCode` and `BillingException.notServed`.** A refused billing read carries the HTTP status the backend answered with, and `notServed` is `true` for a 404 or 405, which is what a backend with its billing feature off answers. All five reads log that case at debug level instead of error. (`lib/src/exceptions/billing_exception.dart`, `lib/src/drivers/billing_reads_over_http.dart`)
+
+### Changed
+
+- **A billing read that got no answer throws `BillingErrorCode.network`**, where it threw `unknown`. Any other failed read is still `unknown`. (`lib/src/drivers/billing_reads_over_http.dart`)
+
 ## [2.1.0] - 2026-12-24
 
 ### Added
