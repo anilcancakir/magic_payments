@@ -1,6 +1,7 @@
 import 'package:magic/magic.dart';
 
 import '../contracts/billing_service.dart';
+import '../enums/billing_error_code.dart';
 import '../exceptions/billing_exception.dart';
 import '../models/billing_entitlement.dart';
 import '../models/billing_invoices_page.dart';
@@ -40,9 +41,10 @@ mixin BillingReadsOverHttp implements BillingService {
   Future<BillingEntitlement> currentEntitlement() async {
     final MagicResponse response = await Http.get('/billing');
     if (!response.successful) {
-      Log.error('[$runtimeType.currentEntitlement] ${response.errorMessage}');
-      throw BillingException(
-        response.errorMessage ?? 'Failed to load the billing entitlement.',
+      throw _readFailure(
+        response,
+        method: 'currentEntitlement',
+        fallback: 'Failed to load the billing entitlement.',
       );
     }
 
@@ -60,9 +62,10 @@ mixin BillingReadsOverHttp implements BillingService {
   Future<List<Map<String, dynamic>>> getPlans() async {
     final MagicResponse response = await Http.get('/billing/plans');
     if (!response.successful) {
-      Log.error('[$runtimeType.getPlans] ${response.errorMessage}');
-      throw BillingException(
-        response.errorMessage ?? 'Failed to load the plan catalog.',
+      throw _readFailure(
+        response,
+        method: 'getPlans',
+        fallback: 'Failed to load the plan catalog.',
       );
     }
 
@@ -84,8 +87,11 @@ mixin BillingReadsOverHttp implements BillingService {
   Future<List<UsageStat>> getUsage() async {
     final MagicResponse response = await Http.get('/billing/usage');
     if (!response.successful) {
-      Log.error('[$runtimeType.getUsage] ${response.errorMessage}');
-      throw BillingException(response.errorMessage ?? 'Failed to load usage.');
+      throw _readFailure(
+        response,
+        method: 'getUsage',
+        fallback: 'Failed to load usage.',
+      );
     }
 
     // The usage body is FLAT: the metered resources sit at the top level, with
@@ -106,9 +112,10 @@ mixin BillingReadsOverHttp implements BillingService {
       query: cursor == null ? null : {'cursor': cursor},
     );
     if (!response.successful) {
-      Log.error('[$runtimeType.getInvoices] ${response.errorMessage}');
-      throw BillingException(
-        response.errorMessage ?? 'Failed to load invoices.',
+      throw _readFailure(
+        response,
+        method: 'getInvoices',
+        fallback: 'Failed to load invoices.',
       );
     }
 
@@ -126,9 +133,10 @@ mixin BillingReadsOverHttp implements BillingService {
   Future<PaymentMethod> getPaymentMethod() async {
     final MagicResponse response = await Http.get('/billing/payment-method');
     if (!response.successful) {
-      Log.error('[$runtimeType.getPaymentMethod] ${response.errorMessage}');
-      throw BillingException(
-        response.errorMessage ?? 'Failed to load the payment method.',
+      throw _readFailure(
+        response,
+        method: 'getPaymentMethod',
+        fallback: 'Failed to load the payment method.',
       );
     }
 
@@ -141,5 +149,33 @@ mixin BillingReadsOverHttp implements BillingService {
     }
 
     return PaymentMethod.fromMap(data);
+  }
+
+  /// The exception for a read the backend did not answer with a success, logged
+  /// as it is built.
+  ///
+  /// A route that is not served is a state the backend chose, so it is logged at
+  /// debug level; everything else is an error.
+  BillingException _readFailure(
+    MagicResponse response, {
+    required String method,
+    required String fallback,
+  }) {
+    // magic reports status 0 when no answer came back.
+    final bool unanswered = response.statusCode == 0;
+    final BillingException failure = BillingException(
+      response.errorMessage ?? fallback,
+      code: unanswered ? BillingErrorCode.network : BillingErrorCode.unknown,
+      statusCode: unanswered ? null : response.statusCode,
+    );
+
+    final String line = '[$runtimeType.$method] ${response.errorMessage}';
+    if (failure.notServed) {
+      Log.debug(line);
+    } else {
+      Log.error(line);
+    }
+
+    return failure;
   }
 }

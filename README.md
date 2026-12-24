@@ -116,8 +116,10 @@ The requests go through magic's `Http` facade to the base URL your app configure
 
 | Situation | What happens |
 |-----------|--------------|
-| A non-success response, or a body of the wrong shape | The read throws `BillingException`. |
-| The backend serves no `/billing/usage` route | `getUsage()` throws `BillingException`. `magic-starter-laravel` registers that route only when the app binds its usage contract. |
+| A non-success response, or a body of the wrong shape | The read throws `BillingException` with `BillingErrorCode.unknown`. A non-success response also sets `statusCode`. |
+| A 404 or 405: the backend has no such route, as one with its billing feature off, or a team-billed caller has no current team (every read but `getPlans()`) | `BillingException.notServed` is `true`, and the failure is logged at debug level rather than as an error. |
+| No answer came back | `BillingErrorCode.network`, with a null `statusCode`. |
+| The backend serves no `/billing/usage` route | `getUsage()` throws with `notServed` `true`. `magic-starter-laravel` registers that route only when the app binds its usage contract. |
 | The payment rail is down on the backend | `getPaymentMethod()` answers a `PaymentMethod` with every field null. Gate the copy on `PaymentMethod.available`, not on a null `last4`. |
 | A platform that is neither web nor `dart:io` | Every read throws `UnsupportedPlatformException`, never an empty answer. |
 
@@ -206,7 +208,8 @@ Switch on `BillingException.code`, a `BillingErrorCode`, never on `message`:
 | `managedElsewhere` | The other store sells a subscription the customer holds. |
 | `unmappedActiveProduct` | An active Play product cannot be ranked, so no replacement mode is safe. |
 | `productUnavailable` | No store product for the key, or the backend will not sell it. |
-| `pending`, `receiptInUse`, `alreadyOwned`, `network`, `store` | The store's own outcome; `unknown` is a failure no driver named. |
+| `network` | No answer came back, to a read or from the store. |
+| `pending`, `receiptInUse`, `alreadyOwned`, `store` | The store's own outcome; `unknown` is a failure no driver named. |
 
 The store rail does not refuse a subscription your backend bills on the web, because RevenueCat cannot see it. Gate a store purchase on `entitlement.manageVia != ManageVia.portal` yourself.
 

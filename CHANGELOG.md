@@ -5,6 +5,11 @@
 ### Added
 
 - **`StoreProductOffer.pricePerMonthString` is what a store price comes to a month.** A page that sells a quarterly or annual plan can show it beside the price in the store SDK's own format and rounding, where the numeric `price` is not for display. It is `null` when the SDK gives none, as for a product that is not a subscription. (`lib/src/models/store_product_offer.dart`, `lib/src/drivers/revenuecat_store_service.dart`) [#52](https://github.com/anilcancakir/magic_payments/issues/52), [#53](https://github.com/anilcancakir/magic_payments/pull/53)
+- **`BillingException.statusCode` and `BillingException.notServed`.** A refused billing read carries the HTTP status the backend answered with, and `notServed` is `true` for a 404 or 405, which is what a backend with its billing feature off answers. All five reads log that case at debug level instead of error. (`lib/src/exceptions/billing_exception.dart`, `lib/src/drivers/billing_reads_over_http.dart`)
+
+### Changed
+
+- **A billing read that got no answer throws `BillingErrorCode.network`**, where it threw `unknown`. Any other failed read is still `unknown`. (`lib/src/drivers/billing_reads_over_http.dart`)
 
 ## [2.1.0] - 2026-12-24
 
