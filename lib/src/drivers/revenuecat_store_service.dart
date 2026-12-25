@@ -866,8 +866,7 @@ class RevenueCatStoreService implements StoreBillingService {
   /// a definite `eligible` counts, so unknown and ineligible both stay out. Play
   /// is not asked, because its SDK answers unknown for everything and so would
   /// withhold every real trial; a present intro price is taken as eligible there
-  /// since Play only offers what the account may take. That Play half is
-  /// unverified against a real account.
+  /// since Play only offers what the account may take.
   ///
   /// A failed read logs and answers nothing eligible: prices still render, and
   /// an offer is never promised on a read that did not happen.
