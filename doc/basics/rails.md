@@ -191,7 +191,7 @@ A store build renders the store's figures, not the catalogue's, because the stor
 | Store | How `introEligible` is decided |
 |:------|:-------------------------------|
 | App Store | One SDK read of the store product ids that carry an intro price. Only a definite `eligible` is `true`; `unknown`, `ineligible` and no offer are `false`. |
-| Play | No read: the SDK answers unknown for everything on Android. A present intro price is treated as eligible, because Play only offers what the account may take. Unverified against a real account. |
+| Play | No read: the SDK answers unknown for everything on Android. A present intro price is treated as eligible, because Play returns only the offers the account may take. The exception is an offer with developer-determined eligibility, which Play also returns to a customer who already took a trial: give a trial offer Play-managed eligibility, such as new-customer acquisition. |
 
 A failed eligibility read is logged and leaves every `introEligible` `false`; the prices still render.
 
