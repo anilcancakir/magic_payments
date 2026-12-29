@@ -482,8 +482,11 @@ class _RecordingStoreRail implements StoreBillingService {
   }
 
   @override
-  Future<bool> purchase(String productKey, {PurchaseContext? context}) async =>
-      true;
+  Future<bool> purchase(
+    String productKey, {
+    PurchaseContext? context,
+    String? promotionalOfferId,
+  }) async => true;
 
   @override
   Future<Map<String, StoreProductOffer>> products(

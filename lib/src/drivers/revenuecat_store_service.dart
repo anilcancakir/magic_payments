@@ -13,6 +13,7 @@ import 'package:purchases_flutter/purchases_flutter.dart'
         Offering,
         Offerings,
         Package,
+        PromotionalOffer,
         PurchaseParams,
         Purchases,
         PurchasesConfiguration,
@@ -21,15 +22,19 @@ import 'package:purchases_flutter/purchases_flutter.dart'
         ProductCategory,
         StoreProduct,
         StoreProductChangeInfo,
+        StoreProductDiscount,
         StoreReplacementMode;
 
 import '../contracts/store_billing_service.dart';
 import '../enums/billing_error_code.dart';
 import '../enums/manage_via.dart';
+import '../enums/promotional_offer_refusal.dart';
 import '../enums/store_change_timing.dart';
+import '../enums/store_discount_payment_mode.dart';
 import '../exceptions/billing_exception.dart';
 import '../models/purchase_context.dart';
 import '../models/store_product_offer.dart';
+import '../models/store_promotional_discount.dart';
 import '../support/store_identity_sync.dart';
 
 /// The STORE rail against RevenueCat: StoreKit on iOS and in a Mac App Store
@@ -76,7 +81,11 @@ import '../support/store_identity_sync.dart';
 ///   (`managedElsewhere`): a second purchase here charges them twice;
 /// - on Play, the customer holds a product no tier or period can be read for
 ///   (`unmappedActiveProduct`): no replacement mode can be computed against it
-///   safely.
+///   safely;
+/// - a named promotional offer cannot be applied: the store has none, the
+///   product lacks it or the customer may not take it (a
+///   [PromotionalOfferException] with the [PromotionalOfferRefusal]). Selling
+///   at the normal price instead would charge more than the screen said.
 ///
 /// A RevenueCat promotional grant (`rc_promo_...`) is no store's subscription,
 /// so it takes part in neither check. On Play, a customer who already holds a
@@ -243,12 +252,28 @@ class RevenueCatStoreService implements StoreBillingService {
   /// The App Store rail never passes a change, because StoreKit moves a
   /// subscription inside its group on its own, so a held product it cannot name
   /// does not block the purchase. It still reports Apple's timing: a higher
-  /// level now, a lower level or another duration of the same level at renewal.
+  /// level or the same level and duration now, a lower level or another
+  /// duration of the same level at renewal.
+  ///
+  /// [promotionalOfferId] has the rail sign that offer of the product and puts
+  /// it on the sheet. Signing is RevenueCat's, with the Apple in-app purchase
+  /// key uploaded to its dashboard; no key reaches the app.
   @override
-  Future<bool> purchase(String productKey, {PurchaseContext? context}) async {
+  Future<bool> purchase(
+    String productKey, {
+    PurchaseContext? context,
+    String? promotionalOfferId,
+  }) async {
     _lastChangeTiming = null;
 
     try {
+      if (promotionalOfferId != null && store == ManageVia.playStore) {
+        throw const PromotionalOfferException(
+          'Google Play has no promotional offers.',
+          reason: PromotionalOfferRefusal.unsupported,
+        );
+      }
+
       await ensureConfigured();
 
       // 1. The webhook credits whoever the rail is bound to, so that must be
@@ -272,6 +297,10 @@ class RevenueCatStoreService implements StoreBillingService {
         );
       }
 
+      final StoreProductDiscount? discount = promotionalOfferId == null
+          ? null
+          : _discountOf(package.storeProduct, promotionalOfferId);
+
       // 3. A one-off product (credits, an unlock) is bought beside whatever
       //    the customer subscribes to: it changes no subscription, so neither
       //    the cross-store refusal nor a replacement applies to it.
@@ -291,9 +320,26 @@ class RevenueCatStoreService implements StoreBillingService {
           : null;
       final StoreChangeTiming? timing = store == ManageVia.playStore
           ? _playTiming(change)
-          : _appStoreTiming(offerings, held, package, productKey, context);
+          : _appStoreTiming(
+              offerings,
+              held,
+              package,
+              productKey,
+              context,
+              offered: discount != null,
+            );
 
-      await purchaseStorePackage(package, productChangeInfo: change);
+      // Signed last, after every refusal that needs no network call. The SDK
+      // refuses an ineligible customer here, before the sheet.
+      final PromotionalOffer? offer = discount == null
+          ? null
+          : await fetchPromotionalOffer(package.storeProduct, discount);
+
+      await purchaseStorePackage(
+        package,
+        productChangeInfo: change,
+        promotionalOffer: offer,
+      );
 
       // 5. Only now: a dismissed or failed sheet changed nothing, and its
       //    timing would announce a change that never happened.
@@ -315,9 +361,18 @@ class RevenueCatStoreService implements StoreBillingService {
         return false;
       }
       Log.error('[RevenueCatStoreService.purchase] ${error.code} $error');
+      // Only with an offer named: the same SDK code on a purchase without one
+      // says nothing about an offer.
+      if (promotionalOfferId != null &&
+          error.code == '${PurchasesErrorCode.ineligibleError.index}') {
+        throw PromotionalOfferException(
+          'This customer may not take the offer "$promotionalOfferId". $error',
+          reason: PromotionalOfferRefusal.ineligible,
+        );
+      }
       throw BillingException(
         'The purchase could not be completed. $error',
-        code: billingCodeFor(error),
+        code: billingCodeFor(error, offered: promotionalOfferId != null),
       );
     } catch (error) {
       Log.error('[RevenueCatStoreService.purchase] $error');
@@ -521,12 +576,22 @@ class RevenueCatStoreService implements StoreBillingService {
   /// included, because `getErrorCode` indexes the enum with the parsed number.
   /// A code with no case of its own is [BillingErrorCode.unknown] rather than
   /// the nearest neighbour, which would be a claim about the failure.
+  ///
+  /// [offered] is true for a purchase that named a promotional offer, which is
+  /// when the rail's offer errors mean something of their own.
   @visibleForTesting
-  BillingErrorCode billingCodeFor(PlatformException error) {
+  BillingErrorCode billingCodeFor(
+    PlatformException error, {
+    bool offered = false,
+  }) {
     final int? raw = int.tryParse(error.code);
     if (raw == null || raw < 0) return BillingErrorCode.unknown;
 
     return switch (PurchasesErrorHelper.getErrorCode(error)) {
+      PurchasesErrorCode.invalidAppleSubscriptionKeyError when offered =>
+        BillingErrorCode.notConfigured,
+      PurchasesErrorCode.invalidPromotionalOfferError when offered =>
+        BillingErrorCode.store,
       PurchasesErrorCode.paymentPendingError => BillingErrorCode.pending,
       PurchasesErrorCode.receiptAlreadyInUseError ||
       PurchasesErrorCode.receiptInUseByOtherSubscriberError =>
@@ -727,17 +792,26 @@ class RevenueCatStoreService implements StoreBillingService {
   /// When Apple applies a move from the held product to [target], or null when
   /// nothing is being changed or the move cannot be ranked.
   ///
-  /// Inside one subscription group a higher level applies at once, and a lower
-  /// level or the same level at another duration at the next renewal. More than
-  /// one held product means more than one group, where a purchase is not a
-  /// change of the one the customer meant, so no timing is claimed.
+  /// Inside one subscription group a higher level applies at once and a lower
+  /// level at the next renewal. Within one level the duration decides: the same
+  /// one at once, another at the next renewal, and an unknown one claims
+  /// nothing. More than one held product means more than one group, where a
+  /// purchase is not a change of the one the customer meant, so no timing is
+  /// claimed either.
   StoreChangeTiming? _appStoreTiming(
     Offerings offerings,
     List<String> held,
     Package target,
     String productKey,
-    PurchaseContext? context,
-  ) {
+    PurchaseContext? context, {
+    required bool offered,
+  }) {
+    // An offer on the product already held starts at its next billing event,
+    // whatever the tiers say.
+    if (offered && held.contains(target.storeProduct.identifier)) {
+      return StoreChangeTiming.atRenewal;
+    }
+
     if (context == null || held.length != 1) return null;
 
     final String currentId = held.single;
@@ -748,7 +822,17 @@ class RevenueCatStoreService implements StoreBillingService {
     final int to = _rank(context, context.tierOfProduct[productKey]);
     if (from < 0 || to < 0) return null;
 
-    return to > from
+    if (to != from) {
+      return to > from
+          ? StoreChangeTiming.immediate
+          : StoreChangeTiming.atRenewal;
+    }
+
+    final String? heldPeriod = current?.storeProduct.subscriptionPeriod;
+    final String? targetPeriod = target.storeProduct.subscriptionPeriod;
+    if (heldPeriod == null || targetPeriod == null) return null;
+
+    return heldPeriod == targetPeriod
         ? StoreChangeTiming.immediate
         : StoreChangeTiming.atRenewal;
   }
@@ -904,12 +988,59 @@ class RevenueCatStoreService implements StoreBillingService {
     }
   }
 
+  /// The discount of [product] named [identifier], refusing when it has none.
+  StoreProductDiscount _discountOf(StoreProduct product, String identifier) {
+    for (final StoreProductDiscount discount
+        in product.discounts ?? const <StoreProductDiscount>[]) {
+      if (discount.identifier == identifier) return discount;
+    }
+
+    Log.error(
+      '[RevenueCatStoreService.purchase] "${product.identifier}" has no '
+      'promotional offer "$identifier"',
+    );
+    throw PromotionalOfferException(
+      '"${product.identifier}" has no promotional offer "$identifier".',
+      reason: PromotionalOfferRefusal.notFound,
+    );
+  }
+
+  /// The SDK's [discount] of [product] in this package's shape.
+  ///
+  /// The SDK reports no payment mode, so it is read off what it does report: a
+  /// zero price is free; a discount that repeats, or one as long as the billing
+  /// period, is charged every period; any other duration is paid once. Only a
+  /// pay-as-you-go offer repeats, which holds for a yearly product billed
+  /// monthly too.
+  StorePromotionalDiscount _discountFor(
+    StoreProduct product,
+    StoreProductDiscount discount,
+  ) => StorePromotionalDiscount(
+    identifier: discount.identifier,
+    priceString: discount.priceString,
+    price: discount.price,
+    period: discount.period,
+    cycles: discount.cycles,
+    paymentMode: discount.price == 0
+        ? StoreDiscountPaymentMode.freeTrial
+        : discount.cycles > 1 || discount.period == product.subscriptionPeriod
+        ? StoreDiscountPaymentMode.payAsYouGo
+        : StoreDiscountPaymentMode.payUpFront,
+  );
+
   /// The store's own figures for [product], verbatim, with [introEligible] as
   /// the store answered it for this customer.
   StoreProductOffer _offerFor(
     StoreProduct product, {
     required bool introEligible,
   }) => StoreProductOffer(
+    promotionalDiscounts: <StorePromotionalDiscount>[
+      if (store == ManageVia.appStore)
+        for (final StoreProductDiscount discount
+            in product.discounts ?? const <StoreProductDiscount>[])
+          _discountFor(product, discount),
+    ],
+    introCycles: product.introductoryPrice?.cycles,
     priceString: product.priceString,
     currencyCode: product.currencyCode,
     price: product.price,
@@ -988,10 +1119,22 @@ class RevenueCatStoreService implements StoreBillingService {
     return info.activeSubscriptions;
   }
 
+  /// Has the rail sign [discount] of [product] for the identified subscriber.
+  /// THE SEAM.
+  ///
+  /// The SDK throws for a customer with no subscription history rather than
+  /// answering nothing, and for an App Store app with no in-app purchase key.
+  @visibleForTesting
+  Future<PromotionalOffer> fetchPromotionalOffer(
+    StoreProduct product,
+    StoreProductDiscount discount,
+  ) => Purchases.getPromotionalOffer(product, discount);
+
   /// Puts the store's purchase sheet up for [package]. THE SEAM.
   ///
   /// [productChangeInfo] is the Play subscription the purchase replaces, or
-  /// null for a fresh purchase.
+  /// null for a fresh purchase. [promotionalOffer] is the signed offer to apply,
+  /// or null for the normal price.
   ///
   /// The `PurchaseResult` is discarded for the same reason [logInSdk]'s is: the
   /// sheet completing is this driver's whole answer, and the entitlement belongs
@@ -1000,8 +1143,13 @@ class RevenueCatStoreService implements StoreBillingService {
   Future<void> purchaseStorePackage(
     Package package, {
     StoreProductChangeInfo? productChangeInfo,
+    PromotionalOffer? promotionalOffer,
   }) => Purchases.purchase(
-    PurchaseParams.package(package, productChangeInfo: productChangeInfo),
+    PurchaseParams.package(
+      package,
+      productChangeInfo: productChangeInfo,
+      promotionalOffer: promotionalOffer,
+    ),
   );
 
   /// Asks the store for what the identified account already owns. THE SEAM.

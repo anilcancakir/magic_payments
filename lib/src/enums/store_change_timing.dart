@@ -7,7 +7,8 @@
 /// changes at renewal" without knowing either store's rules.
 enum StoreChangeTiming {
   /// The new product is in force as soon as the store confirms the purchase
-  /// (an upgrade, or a Play base-plan switch).
+  /// (an upgrade, a Play base-plan switch, or an App Store move to another
+  /// product of the same level and duration).
   immediate,
 
   /// The held product runs to the end of its period and the new one starts at

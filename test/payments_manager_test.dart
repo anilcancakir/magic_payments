@@ -272,8 +272,11 @@ class _FakeStoreRail implements StoreBillingService {
   Future<void> openStoreManagement() => throw UnsupportedError('identity fake');
 
   @override
-  Future<bool> purchase(String productKey, {PurchaseContext? context}) =>
-      throw UnsupportedError('identity fake');
+  Future<bool> purchase(
+    String productKey, {
+    PurchaseContext? context,
+    String? promotionalOfferId,
+  }) => throw UnsupportedError('identity fake');
 
   @override
   Future<Map<String, StoreProductOffer>> products(List<String> productKeys) =>

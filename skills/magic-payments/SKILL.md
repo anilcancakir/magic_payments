@@ -48,12 +48,13 @@ Requires Dart >=3.13, Flutter >=3.47, `magic` ^1.3.0 and a backend that serves `
 ## Store rail rules
 
 1. Non-null `Payments.store` does not mean configured. A blank or absent `payments.revenuecat.public_sdk_key` throws `BillingErrorCode.notConfigured` the first time the SDK is needed. The key is RevenueCat's public one (`appl_...` for the App Store, `goog_...` for Play) and ships in the app bundle; the secret key never belongs in the client. An app on the Mac App Store needs a `TargetPlatform.macOS` arm for it in `lib/config/payments.dart`; a config published by an older version has none, and `payments:doctor` notes it. Build for the Mac App Store with `--dart-define=MAGIC_PAYMENTS_MAC_APP_STORE=true`: a store build without a receipt in its bundle has no store rail otherwise. Never set it on a build distributed another way.
-2. `purchase(productKey, {context})` returns `true` when the store completed a transaction and `false` when the customer dismissed the sheet. Neither says what `currentEntitlement()` answers next, because the backend's webhook may not have landed.
+2. `purchase(productKey, {context, promotionalOfferId})` returns `true` when the store completed a transaction and `false` when the customer dismissed the sheet. Neither says what `currentEntitlement()` answers next, because the backend's webhook may not have landed.
 3. The product key must equal a RevenueCat package identifier in one of your offerings. A key with none throws `productUnavailable`. `products(keys)` prices through the same lookup and omits a key the store has no product for: render it as unavailable.
 4. Render `StoreProductOffer.priceString`, not the catalogue's price: the store decides currency, tax and rounding. For "a month" beside a longer term render `pricePerMonthString`, and nothing when it is `null`. Show intro copy only when `introEligible` is `true`; it defaults to `false`, and an `introPrice` alone does not mean this customer may take the offer.
 5. Pass a `PurchaseContext` (`tierOrder`, `tierOfProduct`, `tierOfStoreProduct`) when the customer already holds a subscription. Play needs it to rank an upgrade against a downgrade; without it a change between Play subscriptions is refused. After a `true`, `lastChangeTiming` is `immediate`, `atRenewal` or `null` (nothing to announce).
 6. The rail refuses rather than guesses: `notIdentified`, `identityMismatch`, `managedElsewhere` (the other store sells the subscription), `unmappedActiveProduct` (a Play product nothing ranks). It does not see a web-billed subscription, so gate a store purchase on `entitlement.manageVia != ManageVia.portal`.
-7. On iOS, Android and the Mac App Store never render a link or a call to action to web checkout or the web portal: App Review Guideline 3.1.3(a) restricts steering a customer to another purchase method.
+7. A promotional offer (App Store only) is decided by the backend, never by the app: pass the identifier it granted as `purchase(key, promotionalOfferId: id)`, and price the screen from `StoreProductOffer.promotionalDiscounts` (`identifier`, `priceString`, `price`, `period`, `cycles`, `paymentMode`; always empty on Play). The intro offer repeats `introCycles` times. It needs the offer in App Store Connect and the Apple in-app purchase key uploaded to RevenueCat. Apple has the last word on the price its sheet shows, so grant offers only to current or lapsed subscribers. On the product already held the offer starts at renewal. The rail never leaves a named offer off: it throws a `PromotionalOfferException` whose `reason` is `unsupported` (Play), `notFound` (the product lacks it) or `ineligible` (no existing or expired subscription), all with the code `productUnavailable`, or a `BillingException` with `notConfigured` (no key at RevenueCat).
+8. On iOS, Android and the Mac App Store never render a link or a call to action to web checkout or the web portal: App Review Guideline 3.1.3(a) restricts steering a customer to another purchase method.
 
 ## StoreIdentitySync rules
 
@@ -181,12 +182,19 @@ Future<String> buy(String productKey) async {
 
 ## Testing
 
-No mocking library and no network. Stand in for a rail with `Payments.extend(role, factory)` and a class that implements the contract, then drop the override in `tearDown` with `Payments.forgetDrivers()`: `PaymentsManager` is a `static final` that outlives a container reset, so a fake from one test would answer the next. A store fake implements every `StoreBillingService` member: `identify`, `purchase`, `products`, `restore`, `openStoreManagement`, `store` and `lastChangeTiming`.
+No mocking library and no network. Stand in for a rail with `Payments.extend(role, factory)` and a class that implements the contract, then drop the override in `tearDown` with `Payments.forgetDrivers()`: `PaymentsManager` is a `static final` that outlives a container reset, so a fake from one test would answer the next. A store fake implements every `StoreBillingService` member: `identify`, `purchase`, `products`, `restore`, `openStoreManagement`, `store` and `lastChangeTiming`. To test an offer, have `purchase` record `promotionalOfferId` and throw the refusal the test needs.
 
 ```dart
 import 'package:magic_payments/magic_payments.dart';
 
 class FakeStore implements StoreBillingService {
+  /// The offer every purchase named, refused ones included; null for none.
+  final List<String?> offers = <String?>[];
+
+  /// Set to make purchases refuse, for example with
+  /// `PromotionalOfferRefusal.ineligible`.
+  PromotionalOfferRefusal? refusal;
+
   @override
   ManageVia get store => ManageVia.appStore;
 
@@ -197,7 +205,19 @@ class FakeStore implements StoreBillingService {
   Future<void> identify(String appUserId) async {}
 
   @override
-  Future<bool> purchase(String productKey, {PurchaseContext? context}) async => true;
+  Future<bool> purchase(
+    String productKey, {
+    PurchaseContext? context,
+    String? promotionalOfferId,
+  }) async {
+    offers.add(promotionalOfferId);
+    final PromotionalOfferRefusal? reason = refusal;
+    if (reason != null) {
+      throw PromotionalOfferException('refused', reason: reason);
+    }
+
+    return true;
+  }
 
   @override
   Future<Map<String, StoreProductOffer>> products(List<String> productKeys) async => {};

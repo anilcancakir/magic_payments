@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Buy a subscription with an Apple promotional offer.** `purchase(productKey, promotionalOfferId: id)` has RevenueCat sign that offer of the product and puts it on the App Store sheet. It needs the offer in App Store Connect and your Apple in-app purchase key uploaded to RevenueCat; your backend decides who may have it, and Google Play has no counterpart. An offer that cannot be applied throws a `PromotionalOfferException` (code `productUnavailable`, `reason` `unsupported`, `notFound` or `ineligible`) before the sheet opens rather than being left off the purchase. (`lib/src/contracts/store_billing_service.dart`, `lib/src/drivers/revenuecat_store_service.dart`)
+- **`StoreProductOffer.promotionalDiscounts` and `introCycles`.** Each `StorePromotionalDiscount` carries the offer identifier, price as text and number, period, number of periods and a `StoreDiscountPaymentMode`, empty on Google Play. `introCycles` is how many times the introductory period repeats. (`lib/src/models/`)
+
+### Changed
+
+- **BREAKING for your own store rail: `StoreBillingService.purchase` has a new named parameter, `promotionalOfferId`.** A class that `implements` the contract, a test fake included, has to add it to compile. A call without it behaves as before.
+
+### Fixed
+
+- **`lastChangeTiming` no longer answers `atRenewal` for every App Store move within one tier.** A move to another product of the same duration applies at once and answers `immediate`; another duration stays `atRenewal`; and where either period cannot be read it is `null`. (`lib/src/drivers/revenuecat_store_service.dart`)
+
 ## [2.2.0] - 2026-12-24
 
 ### Added
