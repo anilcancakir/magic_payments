@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-30
+
 ### Added
 
 - **Buy a subscription with an Apple promotional offer.** `purchase(productKey, promotionalOfferId: id)` has RevenueCat sign that offer of the product and puts it on the App Store sheet. It needs the offer in App Store Connect and your Apple in-app purchase key uploaded to RevenueCat; your backend decides who may have it, and Google Play has no counterpart. An offer that cannot be applied throws a `PromotionalOfferException` (code `productUnavailable`, `reason` `unsupported`, `notFound` or `ineligible`) before the sheet opens rather than being left off the purchase. (`lib/src/contracts/store_billing_service.dart`, `lib/src/drivers/revenuecat_store_service.dart`)
