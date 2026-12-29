@@ -203,7 +203,7 @@ A failed eligibility read is logged and leaves every `introEligible` `false`; th
 <a name="promotional-offers"></a>
 ### Promotional offers (App Store)
 
-A promotional offer is a discounted price you set on an App Store subscription and give to whom you choose, such as a free month to win somebody back or a rate for members of a group. **Your backend decides who may have one**; the app shows it and buys with it. Google Play has no counterpart in this package: `promotionalDiscounts` is always empty there, and naming an offer throws `promotionalOfferUnsupported`.
+A promotional offer is a discounted price you set on an App Store subscription and give to whom you choose, such as a free month to win somebody back or a rate for members of a group. **Your backend decides who may have one**; the app shows it and buys with it. Google Play has no counterpart in this package: `promotionalDiscounts` is always empty there, and naming an offer is refused.
 
 Set this up first:
 
@@ -236,7 +236,7 @@ A `StorePromotionalDiscount` carries `identifier`, `priceString`, `price`, `peri
 
 The SDK reports no payment mode, so the rail derives it: a zero price is `freeTrial`, a discount with more than one cycle or a `period` equal to the billing period is `payAsYouGo`, any other duration is `payUpFront`.
 
-Apple allows a promotional offer only to somebody with an existing or expired subscription in the app. A listed discount says the product has it, not that this customer may take it: the check happens at `purchase`, before the sheet, and throws `promotionalOfferIneligible`. The rail never leaves a named offer off a purchase: it throws instead. The store has the last word on the price, though: Apple shows the regular one to a customer it finds ineligible, so have the backend grant offers only to current or lapsed subscribers.
+Apple allows a promotional offer only to somebody with an existing or expired subscription in the app. A listed discount says the product has it, not that this customer may take it: the check happens at `purchase`, before the sheet, and refuses a customer the SDK finds ineligible. The rail never leaves a named offer off a purchase: it throws instead. The store has the last word on the price, though: Apple shows the regular one to a customer it finds ineligible, so have the backend grant offers only to current or lapsed subscribers.
 
 A current subscriber who takes an offer on the product they already hold starts it at the next renewal, and `lastChangeTiming` answers `atRenewal`. RevenueCat's [iOS subscription offers](https://www.revenuecat.com/docs/subscription-guidance/subscription-offers/ios-subscription-offers) guide covers the store side, including the extra key a StoreKit Configuration File needs.
 
@@ -297,7 +297,7 @@ if (await store.purchase('pro_monthly', context: context)) {
 }
 ```
 
-On Play it follows the replacement mode in the table above (`deferred` is `atRenewal`, every other mode `immediate`). On the App Store it follows the subscription group's levels: a higher level applies at once, a lower level or the same level at another duration at the next renewal. An offer on the App Store product already held is `atRenewal`, with or without a context. `null` means there is nothing to announce: a fresh purchase, a dismissed or refused one, or a change the rail cannot rank (no context, a held product no tier names, more than one held App Store product).
+On Play it follows the replacement mode in the table above (`deferred` is `atRenewal`, every other mode `immediate`). On the App Store it follows the subscription group's levels: a higher level applies at once and a lower level at the next renewal. Within one level the duration decides: a move to the same duration applies at once, to another one at the next renewal. An offer on the App Store product already held is `atRenewal`, with or without a context. `null` means there is nothing to announce: a fresh purchase, a dismissed or refused one, or a change the rail cannot rank (no context, a held product no tier names, more than one held App Store product, or a move within one level where either period is unknown, as for a grandfathered product).
 
 <a name="store-refusals"></a>
 ### What the store rail refuses
@@ -307,7 +307,27 @@ On Play it follows the replacement mode in the table above (`deferred` is `atRen
 - **Identity** (`purchase` and `restore`). The `billableId` callback is unset or answers `null` or an empty string (`notIdentified`), or the SDK's `appUserID` is not the id `identify()` bound (`identityMismatch`). A purchase attributed to another account is one the backend cannot give to the right customer.
 - **The other store sells the subscription** (`managedElsewhere`). The rail reads the store product ids RevenueCat reports active, and a subscription purchase is refused when one of them belongs to the other store (a Play `subscriptionId:basePlanId` on the App Store rail, an App Store id on the Play rail), because a second subscription here would charge the customer twice. A one-off product is still sold beside it.
 - **A Play product no change can be computed against** (`unmappedActiveProduct`). The account holds a Play product that neither the offerings nor `tierOfStoreProduct` rank, a grandfathered product on the subscription being switched, or more than one Play subscription at once.
-- **A promotional offer that cannot be applied.** The store has none (`promotionalOfferUnsupported`, Google Play), the product carries no offer of that identifier (`promotionalOfferNotFound`), or the customer may not take it (`promotionalOfferIneligible`). See [Promotional offers](#promotional-offers).
+- **A promotional offer that cannot be applied.** The store has none (Google Play), the product carries no offer of that identifier, or the customer may not take it. The exception is a `PromotionalOfferException`; its `reason` says which:
+
+| `PromotionalOfferRefusal` | Meaning |
+|:--------------------------|:--------|
+| `unsupported` | a promotional offer was named on Google Play |
+| `notFound` | the product has no promotional offer of that identifier |
+| `ineligible` | the store says this customer may not take the offer |
+
+Its `code` is `productUnavailable` for all three, so a `switch` on codes alone still answers something true. Catch the type before `BillingException` to say why:
+
+```dart
+try {
+  await store.purchase('pro_monthly', promotionalOfferId: 'winback_month');
+} on PromotionalOfferException catch (error) {
+  final String notice = switch (error.reason) {
+    PromotionalOfferRefusal.unsupported => 'Offers are for the App Store.',
+    PromotionalOfferRefusal.notFound => 'This offer has ended.',
+    PromotionalOfferRefusal.ineligible => 'This offer is for subscribers.',
+  };
+}
+```
 
 A RevenueCat promotional grant (an `rc_promo_...` id in the active subscriptions, issued from the RevenueCat dashboard) is no store's subscription, so it takes part in none of these checks.
 
@@ -329,10 +349,7 @@ A read that gets no answer is `network`; every other failed read is `unknown`, a
 | `identityMismatch` | the SDK is bound to a different account than the one asking |
 | `managedElsewhere` | the other store sells a subscription the customer holds (store rail only) |
 | `unmappedActiveProduct` | an active Play product cannot be ranked, so no replacement mode is safe |
-| `productUnavailable` | the rail has no product for the key, or the backend will not sell it (`product_not_sellable`) |
-| `promotionalOfferUnsupported` | a promotional offer was named on Google Play |
-| `promotionalOfferNotFound` | the product has no promotional offer of that identifier |
-| `promotionalOfferIneligible` | the store says this customer may not take the offer |
+| `productUnavailable` | the rail has no product for the key, the backend will not sell it (`product_not_sellable`), or a named promotional offer cannot be applied (`PromotionalOfferException`) |
 | `pending` | the store has not settled it (parental approval, deferred payment); not a failure to retry |
 | `receiptInUse` | the receipt belongs to another paying account |
 | `alreadyOwned` | the customer already holds the product |

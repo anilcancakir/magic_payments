@@ -37,6 +37,9 @@ class StorePromotionalDiscount {
   /// How many [period]s the discount lasts before the full price applies.
   final int cycles;
 
-  /// How [price] is charged.
+  /// How [price] is charged. The SDK reports no payment mode, so this is
+  /// derived: a zero price is free; a discount with more than one cycle, or one
+  /// [period] as long as the billing period, is pay as you go; any other is
+  /// paid up front.
   final StoreDiscountPaymentMode paymentMode;
 }

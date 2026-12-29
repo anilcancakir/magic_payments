@@ -28,6 +28,7 @@ import 'package:purchases_flutter/purchases_flutter.dart'
 import '../contracts/store_billing_service.dart';
 import '../enums/billing_error_code.dart';
 import '../enums/manage_via.dart';
+import '../enums/promotional_offer_refusal.dart';
 import '../enums/store_change_timing.dart';
 import '../enums/store_discount_payment_mode.dart';
 import '../exceptions/billing_exception.dart';
@@ -81,11 +82,10 @@ import '../support/store_identity_sync.dart';
 /// - on Play, the customer holds a product no tier or period can be read for
 ///   (`unmappedActiveProduct`): no replacement mode can be computed against it
 ///   safely;
-/// - a named promotional offer cannot be applied: the store has none
-///   (`promotionalOfferUnsupported`), the product lacks it
-///   (`promotionalOfferNotFound`) or the customer may not take it
-///   (`promotionalOfferIneligible`). Selling at the normal price instead would
-///   charge more than the screen said.
+/// - a named promotional offer cannot be applied: the store has none, the
+///   product lacks it or the customer may not take it (a
+///   [PromotionalOfferException] with the [PromotionalOfferRefusal]). Selling
+///   at the normal price instead would charge more than the screen said.
 ///
 /// A RevenueCat promotional grant (`rc_promo_...`) is no store's subscription,
 /// so it takes part in neither check. On Play, a customer who already holds a
@@ -252,7 +252,8 @@ class RevenueCatStoreService implements StoreBillingService {
   /// The App Store rail never passes a change, because StoreKit moves a
   /// subscription inside its group on its own, so a held product it cannot name
   /// does not block the purchase. It still reports Apple's timing: a higher
-  /// level now, a lower level or another duration of the same level at renewal.
+  /// level or the same level and duration now, a lower level or another
+  /// duration of the same level at renewal.
   ///
   /// [promotionalOfferId] has the rail sign that offer of the product and puts
   /// it on the sheet. Signing is RevenueCat's, with the Apple in-app purchase
@@ -267,9 +268,9 @@ class RevenueCatStoreService implements StoreBillingService {
 
     try {
       if (promotionalOfferId != null && store == ManageVia.playStore) {
-        throw const BillingException(
+        throw const PromotionalOfferException(
           'Google Play has no promotional offers.',
-          code: BillingErrorCode.promotionalOfferUnsupported,
+          reason: PromotionalOfferRefusal.unsupported,
         );
       }
 
@@ -360,6 +361,15 @@ class RevenueCatStoreService implements StoreBillingService {
         return false;
       }
       Log.error('[RevenueCatStoreService.purchase] ${error.code} $error');
+      // Only with an offer named: the same SDK code on a purchase without one
+      // says nothing about an offer.
+      if (promotionalOfferId != null &&
+          error.code == '${PurchasesErrorCode.ineligibleError.index}') {
+        throw PromotionalOfferException(
+          'This customer may not take the offer "$promotionalOfferId". $error',
+          reason: PromotionalOfferRefusal.ineligible,
+        );
+      }
       throw BillingException(
         'The purchase could not be completed. $error',
         code: billingCodeFor(error, offered: promotionalOfferId != null),
@@ -578,8 +588,6 @@ class RevenueCatStoreService implements StoreBillingService {
     if (raw == null || raw < 0) return BillingErrorCode.unknown;
 
     return switch (PurchasesErrorHelper.getErrorCode(error)) {
-      PurchasesErrorCode.ineligibleError when offered =>
-        BillingErrorCode.promotionalOfferIneligible,
       PurchasesErrorCode.invalidAppleSubscriptionKeyError when offered =>
         BillingErrorCode.notConfigured,
       PurchasesErrorCode.invalidPromotionalOfferError when offered =>
@@ -784,10 +792,12 @@ class RevenueCatStoreService implements StoreBillingService {
   /// When Apple applies a move from the held product to [target], or null when
   /// nothing is being changed or the move cannot be ranked.
   ///
-  /// Inside one subscription group a higher level applies at once, and a lower
-  /// level or the same level at another duration at the next renewal. More than
-  /// one held product means more than one group, where a purchase is not a
-  /// change of the one the customer meant, so no timing is claimed.
+  /// Inside one subscription group a higher level applies at once and a lower
+  /// level at the next renewal. Within one level the duration decides: the same
+  /// one at once, another at the next renewal, and an unknown one claims
+  /// nothing. More than one held product means more than one group, where a
+  /// purchase is not a change of the one the customer meant, so no timing is
+  /// claimed either.
   StoreChangeTiming? _appStoreTiming(
     Offerings offerings,
     List<String> held,
@@ -812,7 +822,17 @@ class RevenueCatStoreService implements StoreBillingService {
     final int to = _rank(context, context.tierOfProduct[productKey]);
     if (from < 0 || to < 0) return null;
 
-    return to > from
+    if (to != from) {
+      return to > from
+          ? StoreChangeTiming.immediate
+          : StoreChangeTiming.atRenewal;
+    }
+
+    final String? heldPeriod = current?.storeProduct.subscriptionPeriod;
+    final String? targetPeriod = target.storeProduct.subscriptionPeriod;
+    if (heldPeriod == null || targetPeriod == null) return null;
+
+    return heldPeriod == targetPeriod
         ? StoreChangeTiming.immediate
         : StoreChangeTiming.atRenewal;
   }
@@ -979,9 +999,9 @@ class RevenueCatStoreService implements StoreBillingService {
       '[RevenueCatStoreService.purchase] "${product.identifier}" has no '
       'promotional offer "$identifier"',
     );
-    throw BillingException(
+    throw PromotionalOfferException(
       '"${product.identifier}" has no promotional offer "$identifier".',
-      code: BillingErrorCode.promotionalOfferNotFound,
+      reason: PromotionalOfferRefusal.notFound,
     );
   }
 

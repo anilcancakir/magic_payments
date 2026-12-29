@@ -82,10 +82,10 @@ abstract class StoreBillingService {
   /// [promotionalOfferId] buys with that promotional offer of the product
   /// (`StorePromotionalDiscount.identifier`, iOS and Mac App Store only). Who
   /// may have it is the backend's decision. A rail that cannot apply it throws
-  /// before the sheet opens rather than leave it off:
-  /// `promotionalOfferUnsupported`, `promotionalOfferNotFound` or
-  /// `promotionalOfferIneligible`. The store has the last word on the price its
-  /// sheet shows.
+  /// a `PromotionalOfferException` before the sheet opens rather than leave it
+  /// off: `unsupported`, `notFound` or `ineligible`, each with the code
+  /// `productUnavailable`. The store has the last word on the price its sheet
+  /// shows.
   Future<bool> purchase(
     String productKey, {
     PurchaseContext? context,
@@ -98,7 +98,8 @@ abstract class StoreBillingService {
   /// Read right after a [purchase] that answered `true`, so a screen can say
   /// "your plan changes now" or "at your next renewal". `null` covers a fresh
   /// purchase, a dismissed or refused one, and a change whose timing the rail
-  /// cannot name (no [PurchaseContext], or a held product no tier ranks);
+  /// cannot name (no [PurchaseContext], a held product no tier ranks, or on the
+  /// App Store a move within one tier whose periods cannot both be read);
   /// a caller treats it as "nothing to announce", never as either answer.
   ///
   /// A getter beside [purchase] rather than a richer return: `purchase` keeps

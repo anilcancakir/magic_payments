@@ -30,20 +30,10 @@ enum BillingErrorCode {
   /// change can be computed against it safely.
   unmappedActiveProduct,
 
-  /// The rail has no product for the requested catalogue key, or the backend
-  /// refuses to sell it.
+  /// The rail has no product for the requested catalogue key, the backend
+  /// refuses to sell it, or a named promotional offer cannot be applied (a
+  /// `PromotionalOfferException` says why).
   productUnavailable,
-
-  /// A promotional offer was named on a store that has none (Google Play).
-  promotionalOfferUnsupported,
-
-  /// The product being bought has no promotional offer of that identifier.
-  promotionalOfferNotFound,
-
-  /// The store says this customer may not take the promotional offer. Apple
-  /// allows one only to somebody with an existing or expired subscription in
-  /// the app.
-  promotionalOfferIneligible,
 
   /// The store accepted the purchase but has not settled it (parental approval,
   /// a deferred payment). Not a failure the customer has to retry.

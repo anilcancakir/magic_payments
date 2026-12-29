@@ -88,12 +88,13 @@ const List<Map<String, Object>> _discountsJson = [
 Map<String, dynamic> _packageJson(
   String identifier,
   String productId, {
-  String period = 'P1M',
+  String? period = 'P1M',
   double price = 29.0,
   String priceString = r'$29.00',
   String? pricePerMonthString,
   Map<String, Object>? introPrice,
   List<Map<String, Object>>? discounts,
+  String? category,
 }) => {
   'identifier': identifier,
   'packageType': 'MONTHLY',
@@ -107,7 +108,7 @@ Map<String, dynamic> _packageJson(
     'currencyCode': 'USD',
     'introPrice': introPrice,
     'discounts': discounts,
-    'productCategory': null,
+    'productCategory': category,
     'defaultOption': null,
     'subscriptionOptions': null,
     'presentedOfferingIdentifier': null,
@@ -234,6 +235,21 @@ Matcher _refusedWith(BillingErrorCode code) => throwsA(
     'code',
     code,
   ),
+);
+
+/// The refusal of a named promotional offer, by its reason.
+Matcher _offerRefused(PromotionalOfferRefusal reason) => throwsA(
+  isA<PromotionalOfferException>()
+      .having(
+        (PromotionalOfferException error) => error.reason,
+        'reason',
+        reason,
+      )
+      .having(
+        (PromotionalOfferException error) => error.code,
+        'code',
+        BillingErrorCode.productUnavailable,
+      ),
 );
 
 void main() {
@@ -992,7 +1008,7 @@ void main() {
 
       await expectLater(
         buy(rail),
-        _refusedWith(BillingErrorCode.promotionalOfferUnsupported),
+        _offerRefused(PromotionalOfferRefusal.unsupported),
       );
       expect(rail.offerRequests, isEmpty);
       expect(rail.purchased, isEmpty);
@@ -1005,7 +1021,7 @@ void main() {
 
       await expectLater(
         buy(rail, promotionalOfferId: 'no_such_offer'),
-        _refusedWith(BillingErrorCode.promotionalOfferNotFound),
+        _offerRefused(PromotionalOfferRefusal.notFound),
       );
       expect(rail.offerRequests, isEmpty);
       expect(rail.purchased, isEmpty);
@@ -1016,14 +1032,27 @@ void main() {
 
       await expectLater(
         buy(rail),
-        _refusedWith(BillingErrorCode.promotionalOfferNotFound),
+        _offerRefused(PromotionalOfferRefusal.notFound),
+      );
+      expect(rail.purchased, isEmpty);
+    });
+
+    test('a customer the SDK finds ineligible is refused', () async {
+      final _FakeStoreRail rail = _FakeStoreRail(
+        offerings: _discountCatalogue(),
+        raisingOnOffer: PlatformException(
+          code: '${PurchasesErrorCode.ineligibleError.index}',
+        ),
+      );
+
+      await expectLater(
+        buy(rail),
+        _offerRefused(PromotionalOfferRefusal.ineligible),
       );
       expect(rail.purchased, isEmpty);
     });
 
     const Map<PurchasesErrorCode, BillingErrorCode> signingFailures = {
-      PurchasesErrorCode.ineligibleError:
-          BillingErrorCode.promotionalOfferIneligible,
       PurchasesErrorCode.invalidAppleSubscriptionKeyError:
           BillingErrorCode.notConfigured,
       PurchasesErrorCode.invalidPromotionalOfferError: BillingErrorCode.store,
@@ -2026,6 +2055,57 @@ void main() {
     test('a held product no tier names claims no timing', () async {
       expect(
         await timingFor('com.app.legacy.monthly', 'business_monthly'),
+        isNull,
+      );
+    });
+
+    /// The timing of a move from `pro` to another product of the same tier,
+    /// sold for [targetPeriod].
+    Future<StoreChangeTiming?> crossgradeTiming(
+      String? targetPeriod, {
+      String active = 'com.app.pro.monthly',
+    }) async {
+      final Offering current = _offeringOf('default', [
+        _packageJson('pro_monthly', 'com.app.pro.monthly'),
+        _packageJson(
+          'pro_plus',
+          'com.app.proplus',
+          period: targetPeriod,
+          // Without it a product with no period reads as a one-off.
+          category: 'SUBSCRIPTION',
+        ),
+      ]);
+      final _FakeStoreRail rail = _FakeStoreRail(
+        offerings: Offerings(<String, Offering>{
+          'default': current,
+        }, current: current),
+        activeProducts: [active],
+      );
+
+      await rail.purchase(
+        'pro_plus',
+        context: const PurchaseContext(
+          tierOrder: ['free', 'pro'],
+          tierOfProduct: {'pro_monthly': 'pro', 'pro_plus': 'pro'},
+          tierOfStoreProduct: {'com.app.pro.legacy': 'pro'},
+        ),
+      );
+
+      return rail.lastChangeTiming;
+    }
+
+    test('the same level at the same duration applies at once', () async {
+      expect(await crossgradeTiming('P1M'), StoreChangeTiming.immediate);
+    });
+
+    test('a target with no readable period claims no timing', () async {
+      expect(await crossgradeTiming(null), isNull);
+    });
+
+    test('a held product of unknown period claims no timing', () async {
+      // Grandfathered: no offering sells it, so nothing says how long it runs.
+      expect(
+        await crossgradeTiming('P1M', active: 'com.app.pro.legacy'),
         isNull,
       );
     });

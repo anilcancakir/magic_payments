@@ -1,4 +1,5 @@
 import '../enums/billing_error_code.dart';
+import '../enums/promotional_offer_refusal.dart';
 
 /// Base exception for billing failures.
 ///
@@ -64,4 +65,23 @@ class UnsupportedPlatformException extends BillingException {
 
   @override
   String toString() => 'UnsupportedPlatformException: $message';
+}
+
+/// Thrown when a purchase named a promotional offer the store rail cannot
+/// apply, before the sheet opens.
+///
+/// Its [code] is [BillingErrorCode.productUnavailable] for every [reason], so a
+/// caller that only switches on codes still says something true: the product is
+/// not available on the terms asked for. A caller that wants to say why catches
+/// this type and reads [reason].
+class PromotionalOfferException extends BillingException {
+  /// Creates a [PromotionalOfferException] describing [message].
+  const PromotionalOfferException(super.message, {required this.reason})
+    : super(code: BillingErrorCode.productUnavailable);
+
+  /// Why the offer was not applied.
+  final PromotionalOfferRefusal reason;
+
+  @override
+  String toString() => 'PromotionalOfferException: $message';
 }

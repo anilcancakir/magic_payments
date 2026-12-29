@@ -63,7 +63,9 @@ class StoreProductOffer {
   final String? introPeriod;
 
   /// How many [introPeriod]s the introductory price lasts before [price]
-  /// applies, or `null` when the product has no introductory offer.
+  /// applies, or `null` when the product has no introductory offer. On Google
+  /// Play, a free trial followed by an introductory price reports only the
+  /// trial.
   final int? introCycles;
 
   /// Whether the store says THIS customer may take the introductory offer.

@@ -207,8 +207,7 @@ Switch on `BillingException.code`, a `BillingErrorCode`, never on `message`:
 | `identityMismatch` | The SDK is bound to another account than the one asking. |
 | `managedElsewhere` | The other store sells a subscription the customer holds. |
 | `unmappedActiveProduct` | An active Play product cannot be ranked, so no replacement mode is safe. |
-| `productUnavailable` | No store product for the key, or the backend will not sell it. |
-| `promotionalOfferUnsupported`, `promotionalOfferNotFound`, `promotionalOfferIneligible` | A named promotional offer cannot be applied: Google Play, a product without it, or a customer who may not take it. |
+| `productUnavailable` | No store product for the key, the backend will not sell it, or a named promotional offer cannot be applied. The last throws a `PromotionalOfferException`, whose `reason` is `unsupported` (Google Play), `notFound` or `ineligible`. |
 | `network` | No answer came back, to a read or from the store. |
 | `pending`, `receiptInUse`, `alreadyOwned`, `store` | The store's own outcome; `unknown` is a failure no driver named. |
 
