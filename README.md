@@ -191,7 +191,7 @@ Future<void> buy() async {
 | Member | Meaning |
 |--------|---------|
 | `identify(appUserId)` | Binds the rail to the paying account. `StoreIdentitySync` calls it for you. |
-| `purchase(productKey, {context})` | `true` when the store completed a transaction, `false` when the customer dismissed the sheet. `context` is a `PurchaseContext` that lets a Play change be ranked as an upgrade or a downgrade. |
+| `purchase(productKey, {context, promotionalOfferId})` | `true` when the store completed a transaction, `false` when the customer dismissed the sheet. `context` is a `PurchaseContext` that lets a Play change be ranked as an upgrade or a downgrade. `promotionalOfferId` buys with an App Store promotional offer your backend granted. |
 | `products(productKeys)` | `Map<String, StoreProductOffer>` with the store's own localised prices. A key the store has no product for is absent from the map. |
 | `restore()` | `true` when the store handed back a purchase, `false` when it had nothing for the identified account. |
 | `openStoreManagement()` | Opens the store's subscription screen. Throws `BillingException` when the account holds no store subscription. |
@@ -208,6 +208,7 @@ Switch on `BillingException.code`, a `BillingErrorCode`, never on `message`:
 | `managedElsewhere` | The other store sells a subscription the customer holds. |
 | `unmappedActiveProduct` | An active Play product cannot be ranked, so no replacement mode is safe. |
 | `productUnavailable` | No store product for the key, or the backend will not sell it. |
+| `promotionalOfferUnsupported`, `promotionalOfferNotFound`, `promotionalOfferIneligible` | A named promotional offer cannot be applied: Google Play, a product without it, or a customer who may not take it. |
 | `network` | No answer came back, to a read or from the store. |
 | `pending`, `receiptInUse`, `alreadyOwned`, `store` | The store's own outcome; `unknown` is a failure no driver named. |
 

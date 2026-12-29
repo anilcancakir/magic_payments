@@ -10,6 +10,7 @@ A rail is one way a subscription is sold, and `magic_payments` puts three contra
 - [StoreBillingService: The Store Rail](#store)
   - [Product keys, on both rails](#product-keys)
   - [`products()`: the store's own prices](#store-prices)
+  - [Promotional offers (App Store)](#promotional-offers)
   - [`store`: which store this is](#store-getter)
   - [`PurchaseContext`](#purchase-context)
   - [`lastChangeTiming`: now or at renewal](#change-timing)
@@ -182,7 +183,7 @@ final Map<String, StoreProductOffer> offers = await store.products(
 final StoreProductOffer? annual = offers['pro_annual'];
 ```
 
-A store build renders the store's figures, not the catalogue's, because the store decides currency, tax and rounding and its sheet will show them. A `StoreProductOffer` carries `priceString` (already localised), `currencyCode`, `price`, `pricePerMonthString`, an ISO `subscriptionPeriod` and the intro-price fields (`introPrice`, `introPriceString`, `introPeriod`). A key the store has no product for is absent from the map; render that product as unavailable rather than guessing a price. `products()` resolves through the same offering packages `purchase` uses, so a key it prices is a key a purchase can buy.
+A store build renders the store's figures, not the catalogue's, because the store decides currency, tax and rounding and its sheet will show them. A `StoreProductOffer` carries `priceString` (already localised), `currencyCode`, `price`, `pricePerMonthString`, an ISO `subscriptionPeriod`, the intro-price fields (`introPrice`, `introPriceString`, `introPeriod`, `introCycles`) and `promotionalDiscounts` (see [Promotional offers](#promotional-offers)). `introPeriod` is the length of one introductory period and `introCycles` how many of them run before the full price: render both, as in "$4.99 a month for 3 months, then $9.99". A key the store has no product for is absent from the map; render that product as unavailable rather than guessing a price. `products()` resolves through the same offering packages `purchase` uses, so a key it prices is a key a purchase can buy.
 
 `pricePerMonthString` is what a quarterly or annual price comes to a month ("₺1.299,99 a year, ₺108,33 a month"), formatted by the store SDK. It is `null` when the SDK gives none, as for a product that is not a subscription: leave the figure out then.
 
@@ -194,6 +195,44 @@ A store build renders the store's figures, not the catalogue's, because the stor
 | Play | No read: the SDK answers unknown for everything on Android. A present intro price is treated as eligible, because Play returns only the offers the account may take. The exception is an offer with developer-determined eligibility, which Play also returns to a customer who already took a trial: give a trial offer Play-managed eligibility, such as new-customer acquisition. |
 
 A failed eligibility read is logged and leaves every `introEligible` `false`; the prices still render.
+
+<a name="promotional-offers"></a>
+### Promotional offers (App Store)
+
+A promotional offer is a discounted price you set on an App Store subscription and give to whom you choose, such as a free month to win somebody back or a rate for members of a group. **Your backend decides who may have one**; the app shows it and buys with it. Google Play has no counterpart in this package: `promotionalDiscounts` is always empty there, and naming an offer throws `promotionalOfferUnsupported`.
+
+Set this up first:
+
+1. Create the offer on the subscription in App Store Connect ([Set up promotional offers](https://developer.apple.com/help/app-store-connect/manage-subscriptions/set-up-promotional-offers-for-auto-renewable-subscriptions)). Its Promotional Offer Identifier is what the app passes.
+2. Upload your Apple in-app purchase key (the `.p8` subscription key) and its Issuer ID to the App Store app in the RevenueCat dashboard ([Set up the Apple in-app purchase key](https://www.revenuecat.com/docs/service-credentials/itunesconnect-app-specific-shared-secret/in-app-purchase-key-configuration)). RevenueCat signs each offer with it, so no key goes into the app or this package.
+
+```dart
+final Map<String, StoreProductOffer> offers = await store.products(
+  <String>['pro_monthly'],
+);
+// The identifier your backend granted this customer.
+final String granted = 'winback_month';
+
+for (final StorePromotionalDiscount discount
+    in offers['pro_monthly']?.promotionalDiscounts ??
+        const <StorePromotionalDiscount>[]) {
+  if (discount.identifier == granted) {
+    await store.purchase('pro_monthly', promotionalOfferId: granted);
+  }
+}
+```
+
+A `StorePromotionalDiscount` carries `identifier`, `priceString`, `price`, `period` (ISO, the length of one discounted period), `cycles` (how many of them) and `paymentMode`:
+
+| `StoreDiscountPaymentMode` | Read as |
+|:---------------------------|:--------|
+| `freeTrial` | free for `cycles` x `period` |
+| `payAsYouGo` | `priceString` every `period`, `cycles` times |
+| `payUpFront` | `priceString` once, for `cycles` x `period` |
+
+The SDK reports no payment mode, so the rail derives it: a zero price is `freeTrial`, a `period` equal to the billing period is `payAsYouGo`, any other duration is `payUpFront`.
+
+Apple allows a promotional offer only to somebody with an existing or expired subscription in the app. A listed discount says the product has it, not that this customer may take it: the check happens at `purchase`, before the sheet, and throws `promotionalOfferIneligible`. A named offer is never dropped in favour of the normal price; `purchase` throws instead. RevenueCat's [iOS subscription offers](https://www.revenuecat.com/docs/subscription-guidance/subscription-offers/ios-subscription-offers) guide covers the store side, including the extra key a StoreKit Configuration File needs.
 
 <a name="store-getter"></a>
 ### `store`: which store this is
@@ -263,6 +302,8 @@ On Play it follows the replacement mode in the table above (`deferred` is `atRen
 - **The other store sells the subscription** (`managedElsewhere`). The rail reads the store product ids RevenueCat reports active, and a subscription purchase is refused when one of them belongs to the other store (a Play `subscriptionId:basePlanId` on the App Store rail, an App Store id on the Play rail), because a second subscription here would charge the customer twice. A one-off product is still sold beside it.
 - **A Play product no change can be computed against** (`unmappedActiveProduct`). The account holds a Play product that neither the offerings nor `tierOfStoreProduct` rank, a grandfathered product on the subscription being switched, or more than one Play subscription at once.
 
+- **A promotional offer that cannot be applied.** The store has none (`promotionalOfferUnsupported`, Google Play), the product carries no offer of that identifier (`promotionalOfferNotFound`), or the customer may not take it (`promotionalOfferIneligible`). See [Promotional offers](#promotional-offers).
+
 A RevenueCat promotional grant (an `rc_promo_...` id in the active subscriptions, issued from the RevenueCat dashboard) is no store's subscription, so it takes part in none of these checks.
 
 The rail does not refuse on a web subscription. The web rail is billed through your backend, so it is not among the products RevenueCat reports active, and the store rail cannot see it. Gate the store's purchase affordance on `BillingEntitlement.manageVia` yourself: when it is `ManageVia.portal`, the customer changes that subscription on the web (see [The Rail and the Platform Are Different Axes](#axis)).
@@ -278,12 +319,15 @@ A read that gets no answer is `network`; every other failed read is `unknown`, a
 
 | `BillingErrorCode` | Meaning |
 |:-------------------|:--------|
-| `notConfigured` | no `public_sdk_key` in this build |
+| `notConfigured` | no `public_sdk_key` in this build, or no valid in-app purchase key at RevenueCat to sign a promotional offer with |
 | `notIdentified` | `billableId` is unset or answers `null` or an empty string when a purchase or restore asks |
 | `identityMismatch` | the SDK is bound to a different account than the one asking |
 | `managedElsewhere` | the other store sells a subscription the customer holds (store rail only) |
 | `unmappedActiveProduct` | an active Play product cannot be ranked, so no replacement mode is safe |
 | `productUnavailable` | the rail has no product for the key, or the backend will not sell it (`product_not_sellable`) |
+| `promotionalOfferUnsupported` | a promotional offer was named on Google Play |
+| `promotionalOfferNotFound` | the product has no promotional offer of that identifier |
+| `promotionalOfferIneligible` | the store says this customer may not take the offer |
 | `pending` | the store has not settled it (parental approval, deferred payment); not a failure to retry |
 | `receiptInUse` | the receipt belongs to another paying account |
 | `alreadyOwned` | the customer already holds the product |

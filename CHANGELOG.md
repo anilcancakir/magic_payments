@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Buy a subscription with an Apple promotional offer.** `purchase(productKey, promotionalOfferId: id)` has RevenueCat sign that offer of the product and puts it on the App Store sheet. It needs the offer in App Store Connect and your Apple in-app purchase key uploaded to RevenueCat; your backend decides who may have it, and Google Play has no counterpart. (`lib/src/contracts/store_billing_service.dart`, `lib/src/drivers/revenuecat_store_service.dart`)
+- **`StoreProductOffer.promotionalDiscounts` and `introCycles`.** Each `StorePromotionalDiscount` carries the offer identifier, price as text and number, period, number of periods and a `StoreDiscountPaymentMode`, empty on Google Play. `introCycles` is how many times the introductory period repeats. (`lib/src/models/`)
+
+### Changed
+
+- **BREAKING for your own store rail: `StoreBillingService.purchase` has a new named parameter, `promotionalOfferId`.** A class that `implements` the contract, a test fake included, has to add it to compile. A call without it behaves as before.
+- **BREAKING for an exhaustive `switch`: `BillingErrorCode` gains `promotionalOfferUnsupported`, `promotionalOfferNotFound` and `promotionalOfferIneligible`.** A named offer that cannot be applied throws one of them before the sheet opens, never charging the normal price instead.
+
 ## [2.2.0] - 2026-12-24
 
 ### Added
