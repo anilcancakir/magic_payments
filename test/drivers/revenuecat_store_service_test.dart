@@ -843,6 +843,31 @@ void main() {
       expect(discounts[1].cycles, 3);
     });
 
+    test('a discount that repeats is charged every period', () async {
+      // A yearly product billed monthly: the billing period of a discount is
+      // not the product's, and three charges must not read as one up front.
+      final Offering current = _offeringOf('default', [
+        _packageJson(
+          'pro',
+          'com.app.pro.annual',
+          period: 'P1Y',
+          discounts: _discountsJson,
+        ),
+      ]);
+      final _FakeStoreRail rail = _FakeStoreRail(
+        offerings: Offerings(<String, Offering>{
+          'default': current,
+        }, current: current),
+      );
+
+      final StoreProductOffer offer = (await rail.products(['pro']))['pro']!;
+
+      expect(
+        offer.promotionalDiscounts[1].paymentMode,
+        StoreDiscountPaymentMode.payAsYouGo,
+      );
+    });
+
     test('a product the store has no discount for carries none', () async {
       final _FakeStoreRail rail = _FakeStoreRail(offerings: _catalogue());
 
@@ -925,6 +950,28 @@ void main() {
       expect(rail.lastChangeTiming, StoreChangeTiming.immediate);
     });
 
+    test('an offer on the product already held starts at renewal', () async {
+      final _FakeStoreRail rail = _FakeStoreRail(
+        offerings: _discountCatalogue(),
+        activeProducts: const ['com.app.pro.monthly'],
+      );
+
+      await buy(rail);
+
+      expect(rail.lastChangeTiming, StoreChangeTiming.atRenewal);
+    });
+
+    test('buying the held product with no offer claims no timing', () async {
+      final _FakeStoreRail rail = _FakeStoreRail(
+        offerings: _discountCatalogue(),
+        activeProducts: const ['com.app.pro.monthly'],
+      );
+
+      await rail.purchase('pro', context: _tiers);
+
+      expect(rail.lastChangeTiming, isNull);
+    });
+
     test('without an offer nothing is signed or passed', () async {
       final _FakeStoreRail rail = _FakeStoreRail(
         offerings: _discountCatalogue(),
@@ -979,6 +1026,7 @@ void main() {
           BillingErrorCode.promotionalOfferIneligible,
       PurchasesErrorCode.invalidAppleSubscriptionKeyError:
           BillingErrorCode.notConfigured,
+      PurchasesErrorCode.invalidPromotionalOfferError: BillingErrorCode.store,
       PurchasesErrorCode.networkError: BillingErrorCode.network,
     };
     for (final MapEntry<PurchasesErrorCode, BillingErrorCode> entry

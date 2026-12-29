@@ -319,7 +319,14 @@ class RevenueCatStoreService implements StoreBillingService {
           : null;
       final StoreChangeTiming? timing = store == ManageVia.playStore
           ? _playTiming(change)
-          : _appStoreTiming(offerings, held, package, productKey, context);
+          : _appStoreTiming(
+              offerings,
+              held,
+              package,
+              productKey,
+              context,
+              offered: discount != null,
+            );
 
       // Signed last, after every refusal that needs no network call. The SDK
       // refuses an ineligible customer here, before the sheet.
@@ -575,6 +582,8 @@ class RevenueCatStoreService implements StoreBillingService {
         BillingErrorCode.promotionalOfferIneligible,
       PurchasesErrorCode.invalidAppleSubscriptionKeyError when offered =>
         BillingErrorCode.notConfigured,
+      PurchasesErrorCode.invalidPromotionalOfferError when offered =>
+        BillingErrorCode.store,
       PurchasesErrorCode.paymentPendingError => BillingErrorCode.pending,
       PurchasesErrorCode.receiptAlreadyInUseError ||
       PurchasesErrorCode.receiptInUseByOtherSubscriberError =>
@@ -784,8 +793,15 @@ class RevenueCatStoreService implements StoreBillingService {
     List<String> held,
     Package target,
     String productKey,
-    PurchaseContext? context,
-  ) {
+    PurchaseContext? context, {
+    required bool offered,
+  }) {
+    // An offer on the product already held starts at its next billing event,
+    // whatever the tiers say.
+    if (offered && held.contains(target.storeProduct.identifier)) {
+      return StoreChangeTiming.atRenewal;
+    }
+
     if (context == null || held.length != 1) return null;
 
     final String currentId = held.single;
@@ -972,8 +988,10 @@ class RevenueCatStoreService implements StoreBillingService {
   /// The SDK's [discount] of [product] in this package's shape.
   ///
   /// The SDK reports no payment mode, so it is read off what it does report: a
-  /// zero price is free, a period equal to the billing period is charged every
-  /// time, and any other duration is paid once.
+  /// zero price is free; a discount that repeats, or one as long as the billing
+  /// period, is charged every period; any other duration is paid once. Only a
+  /// pay-as-you-go offer repeats, which holds for a yearly product billed
+  /// monthly too.
   StorePromotionalDiscount _discountFor(
     StoreProduct product,
     StoreProductDiscount discount,
@@ -985,7 +1003,7 @@ class RevenueCatStoreService implements StoreBillingService {
     cycles: discount.cycles,
     paymentMode: discount.price == 0
         ? StoreDiscountPaymentMode.freeTrial
-        : discount.period == product.subscriptionPeriod
+        : discount.cycles > 1 || discount.period == product.subscriptionPeriod
         ? StoreDiscountPaymentMode.payAsYouGo
         : StoreDiscountPaymentMode.payUpFront,
   );

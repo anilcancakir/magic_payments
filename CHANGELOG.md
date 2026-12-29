@@ -10,7 +10,7 @@
 ### Changed
 
 - **BREAKING for your own store rail: `StoreBillingService.purchase` has a new named parameter, `promotionalOfferId`.** A class that `implements` the contract, a test fake included, has to add it to compile. A call without it behaves as before.
-- **BREAKING for an exhaustive `switch`: `BillingErrorCode` gains `promotionalOfferUnsupported`, `promotionalOfferNotFound` and `promotionalOfferIneligible`.** A named offer that cannot be applied throws one of them before the sheet opens, never charging the normal price instead.
+- **BREAKING for an exhaustive `switch`: `BillingErrorCode` gains `promotionalOfferUnsupported`, `promotionalOfferNotFound` and `promotionalOfferIneligible`.** A named offer that cannot be applied throws one of them before the sheet opens rather than being left off the purchase.
 
 ## [2.2.0] - 2026-12-24
 

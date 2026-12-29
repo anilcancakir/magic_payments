@@ -82,9 +82,10 @@ abstract class StoreBillingService {
   /// [promotionalOfferId] buys with that promotional offer of the product
   /// (`StorePromotionalDiscount.identifier`, iOS and Mac App Store only). Who
   /// may have it is the backend's decision. A rail that cannot apply it throws
-  /// before the sheet opens, never selling at the normal price instead:
+  /// before the sheet opens rather than leave it off:
   /// `promotionalOfferUnsupported`, `promotionalOfferNotFound` or
-  /// `promotionalOfferIneligible`.
+  /// `promotionalOfferIneligible`. The store has the last word on the price its
+  /// sheet shows.
   Future<bool> purchase(
     String productKey, {
     PurchaseContext? context,

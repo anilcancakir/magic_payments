@@ -53,7 +53,7 @@ Requires Dart >=3.13, Flutter >=3.47, `magic` ^1.3.0 and a backend that serves `
 4. Render `StoreProductOffer.priceString`, not the catalogue's price: the store decides currency, tax and rounding. For "a month" beside a longer term render `pricePerMonthString`, and nothing when it is `null`. Show intro copy only when `introEligible` is `true`; it defaults to `false`, and an `introPrice` alone does not mean this customer may take the offer.
 5. Pass a `PurchaseContext` (`tierOrder`, `tierOfProduct`, `tierOfStoreProduct`) when the customer already holds a subscription. Play needs it to rank an upgrade against a downgrade; without it a change between Play subscriptions is refused. After a `true`, `lastChangeTiming` is `immediate`, `atRenewal` or `null` (nothing to announce).
 6. The rail refuses rather than guesses: `notIdentified`, `identityMismatch`, `managedElsewhere` (the other store sells the subscription), `unmappedActiveProduct` (a Play product nothing ranks). It does not see a web-billed subscription, so gate a store purchase on `entitlement.manageVia != ManageVia.portal`.
-7. A promotional offer (App Store only) is decided by the backend, never by the app: pass the identifier it granted as `purchase(key, promotionalOfferId: id)`, and price the screen from `StoreProductOffer.promotionalDiscounts` (`identifier`, `priceString`, `price`, `period`, `cycles`, `paymentMode`; always empty on Play). The intro offer repeats `introCycles` times. It needs the offer in App Store Connect and the Apple in-app purchase key uploaded to RevenueCat. The rail never falls back to the normal price: it throws `promotionalOfferUnsupported` (Play), `promotionalOfferNotFound` (the product lacks it), `promotionalOfferIneligible` (no existing or expired subscription) or `notConfigured` (no key at RevenueCat).
+7. A promotional offer (App Store only) is decided by the backend, never by the app: pass the identifier it granted as `purchase(key, promotionalOfferId: id)`, and price the screen from `StoreProductOffer.promotionalDiscounts` (`identifier`, `priceString`, `price`, `period`, `cycles`, `paymentMode`; always empty on Play). The intro offer repeats `introCycles` times. It needs the offer in App Store Connect and the Apple in-app purchase key uploaded to RevenueCat. Apple has the last word on the price its sheet shows, so grant offers only to current or lapsed subscribers. On the product already held the offer starts at renewal. The rail never leaves a named offer off: it throws `promotionalOfferUnsupported` (Play), `promotionalOfferNotFound` (the product lacks it), `promotionalOfferIneligible` (no existing or expired subscription) or `notConfigured` (no key at RevenueCat).
 8. On iOS, Android and the Mac App Store never render a link or a call to action to web checkout or the web portal: App Review Guideline 3.1.3(a) restricts steering a customer to another purchase method.
 
 ## StoreIdentitySync rules
@@ -188,10 +188,10 @@ No mocking library and no network. Stand in for a rail with `Payments.extend(rol
 import 'package:magic_payments/magic_payments.dart';
 
 class FakeStore implements StoreBillingService {
-  /// The offer of every purchase, null for none.
+  /// The offer every purchase named, refused ones included; null for none.
   final List<String?> offers = <String?>[];
 
-  /// Set to make the next purchase refuse, for example with
+  /// Set to make purchases refuse, for example with
   /// `BillingErrorCode.promotionalOfferIneligible`.
   BillingErrorCode? refusal;
 
@@ -210,9 +210,9 @@ class FakeStore implements StoreBillingService {
     PurchaseContext? context,
     String? promotionalOfferId,
   }) async {
+    offers.add(promotionalOfferId);
     final BillingErrorCode? code = refusal;
     if (code != null) throw BillingException('refused', code: code);
-    offers.add(promotionalOfferId);
 
     return true;
   }
