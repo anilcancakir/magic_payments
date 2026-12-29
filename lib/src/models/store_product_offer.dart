@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'store_promotional_discount.dart';
+
 /// One store product as the STORE prices it for this customer.
 ///
 /// A store build has to show the store's own localized price, not the vendor
@@ -21,7 +23,9 @@ class StoreProductOffer {
     this.introPrice,
     this.introPriceString,
     this.introPeriod,
+    this.introCycles,
     this.introEligible = false,
+    this.promotionalDiscounts = const <StorePromotionalDiscount>[],
   });
 
   /// The price formatted by the store for the customer's locale and currency,
@@ -54,9 +58,13 @@ class StoreProductOffer {
   /// has no introductory offer.
   final String? introPriceString;
 
-  /// The ISO 8601 period the introductory price lasts (`'P1W'`), or `null`
-  /// when the product has no introductory offer.
+  /// The ISO 8601 length of ONE introductory period (`'P1W'`), or `null` when
+  /// the product has no introductory offer.
   final String? introPeriod;
+
+  /// How many [introPeriod]s the introductory price lasts before [price]
+  /// applies, or `null` when the product has no introductory offer.
+  final int? introCycles;
 
   /// Whether the store says THIS customer may take the introductory offer.
   ///
@@ -67,4 +75,8 @@ class StoreProductOffer {
   /// them. Having an [introPrice] says the product HAS an offer, not that this
   /// customer may take it.
   final bool introEligible;
+
+  /// The product's promotional offers, in the store's order. Empty where the
+  /// store has none, and always empty on Google Play.
+  final List<StorePromotionalDiscount> promotionalDiscounts;
 }

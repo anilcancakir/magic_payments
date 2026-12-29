@@ -78,7 +78,18 @@ abstract class StoreBillingService {
   /// failed throws `BillingException` with a typed code instead. `true` is the
   /// rail's word and not the vendor's: see the class doc on what it does not
   /// promise.
-  Future<bool> purchase(String productKey, {PurchaseContext? context});
+  ///
+  /// [promotionalOfferId] buys with that promotional offer of the product
+  /// (`StorePromotionalDiscount.identifier`, iOS and Mac App Store only). Who
+  /// may have it is the backend's decision. A rail that cannot apply it throws
+  /// before the sheet opens, never selling at the normal price instead:
+  /// `promotionalOfferUnsupported`, `promotionalOfferNotFound` or
+  /// `promotionalOfferIneligible`.
+  Future<bool> purchase(
+    String productKey, {
+    PurchaseContext? context,
+    String? promotionalOfferId,
+  });
 
   /// When the last [purchase] that changed a held subscription takes effect,
   /// or `null` when the last purchase changed nothing.

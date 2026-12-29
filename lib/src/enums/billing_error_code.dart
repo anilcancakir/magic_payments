@@ -11,7 +11,8 @@
 /// site (`product_not_sellable` is [productUnavailable]); the enum itself is
 /// never decoded.
 enum BillingErrorCode {
-  /// The rail has no configuration in this build (a missing public SDK key).
+  /// The rail has no configuration in this build (a missing public SDK key), or
+  /// no valid Apple in-app purchase key to sign a promotional offer with.
   notConfigured,
 
   /// No paying account was identified to the rail before a purchase.
@@ -32,6 +33,17 @@ enum BillingErrorCode {
   /// The rail has no product for the requested catalogue key, or the backend
   /// refuses to sell it.
   productUnavailable,
+
+  /// A promotional offer was named on a store that has none (Google Play).
+  promotionalOfferUnsupported,
+
+  /// The product being bought has no promotional offer of that identifier.
+  promotionalOfferNotFound,
+
+  /// The store says this customer may not take the promotional offer. Apple
+  /// allows one only to somebody with an existing or expired subscription in
+  /// the app.
+  promotionalOfferIneligible,
 
   /// The store accepted the purchase but has not settled it (parental approval,
   /// a deferred payment). Not a failure the customer has to retry.

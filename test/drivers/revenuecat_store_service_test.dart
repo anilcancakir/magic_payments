@@ -17,8 +17,11 @@ import 'package:purchases_flutter/purchases_flutter.dart'
         Offering,
         Offerings,
         Package,
+        PromotionalOffer,
         PurchasesErrorCode,
+        StoreProduct,
         StoreProductChangeInfo,
+        StoreProductDiscount,
         StoreReplacementMode;
 
 import '../test_helper.dart';
@@ -43,6 +46,39 @@ const Map<String, Object> _introPriceJson = {
   'periodNumberOfUnits': 14,
 };
 
+/// The promotional discounts of a monthly product, one per payment mode, in the
+/// SDK's own wire shape (`StoreProductDiscount.fromJson`, the shape of
+/// `purchases_flutter-11.0.2/test/models/store_product_wrapper_test.dart`).
+const List<Map<String, Object>> _discountsJson = [
+  {
+    'identifier': 'winback_free',
+    'price': 0.0,
+    'priceString': r'$0.00',
+    'cycles': 1,
+    'period': 'P1M',
+    'periodUnit': 'MONTH',
+    'periodNumberOfUnits': 1,
+  },
+  {
+    'identifier': 'member_rate',
+    'price': 4.99,
+    'priceString': r'$4.99',
+    'cycles': 3,
+    'period': 'P1M',
+    'periodUnit': 'MONTH',
+    'periodNumberOfUnits': 1,
+  },
+  {
+    'identifier': 'half_year',
+    'price': 19.99,
+    'priceString': r'$19.99',
+    'cycles': 1,
+    'period': 'P6M',
+    'periodUnit': 'MONTH',
+    'periodNumberOfUnits': 6,
+  },
+];
+
 /// A `Package` payload in the SDK's own wire shape.
 ///
 /// Copied from the producer, which for this seam is the SDK itself
@@ -57,6 +93,7 @@ Map<String, dynamic> _packageJson(
   String priceString = r'$29.00',
   String? pricePerMonthString,
   Map<String, Object>? introPrice,
+  List<Map<String, Object>>? discounts,
 }) => {
   'identifier': identifier,
   'packageType': 'MONTHLY',
@@ -69,7 +106,7 @@ Map<String, dynamic> _packageJson(
     'pricePerMonthString': pricePerMonthString,
     'currencyCode': 'USD',
     'introPrice': introPrice,
-    'discounts': null,
+    'discounts': discounts,
     'productCategory': null,
     'defaultOption': null,
     'subscriptionOptions': null,
@@ -166,6 +203,15 @@ Offerings _appStoreCatalogue() {
     },
     periods: const {'pro_annual': 'P1Y'},
   );
+
+  return Offerings(<String, Offering>{'default': current}, current: current);
+}
+
+/// A catalogue whose `pro` package carries [_discountsJson].
+Offerings _discountCatalogue({String productId = 'com.app.pro.monthly'}) {
+  final Offering current = _offeringOf('default', [
+    _packageJson('pro', productId, discounts: _discountsJson),
+  ]);
 
   return Offerings(<String, Offering>{'default': current}, current: current);
 }
@@ -771,6 +817,198 @@ void main() {
     });
   });
 
+  group('products reads the promotional discounts of a product', () {
+    test('each discount carries the store figures and its mode', () async {
+      final _FakeStoreRail rail = _FakeStoreRail(
+        offerings: _discountCatalogue(),
+      );
+
+      final List<StorePromotionalDiscount> discounts = (await rail.products([
+        'pro',
+      ]))['pro']!.promotionalDiscounts;
+
+      expect(discounts.map((discount) => discount.identifier), [
+        'winback_free',
+        'member_rate',
+        'half_year',
+      ]);
+      expect(discounts.map((discount) => discount.paymentMode), [
+        StoreDiscountPaymentMode.freeTrial,
+        StoreDiscountPaymentMode.payAsYouGo,
+        StoreDiscountPaymentMode.payUpFront,
+      ]);
+      expect(discounts[1].price, 4.99);
+      expect(discounts[1].priceString, r'$4.99');
+      expect(discounts[1].period, 'P1M');
+      expect(discounts[1].cycles, 3);
+    });
+
+    test('a product the store has no discount for carries none', () async {
+      final _FakeStoreRail rail = _FakeStoreRail(offerings: _catalogue());
+
+      final StoreProductOffer offer = (await rail.products(['pro']))['pro']!;
+
+      expect(offer.promotionalDiscounts, isEmpty);
+    });
+
+    test('Google Play has none, whatever the SDK carried', () async {
+      final _FakeStoreRail rail = _FakeStoreRail(
+        store: ManageVia.playStore,
+        offerings: _discountCatalogue(productId: 'pro_sub:monthly'),
+      );
+
+      final StoreProductOffer offer = (await rail.products(['pro']))['pro']!;
+
+      expect(offer.promotionalDiscounts, isEmpty);
+    });
+
+    test('the introductory offer says how many periods it repeats', () async {
+      final Offering current = _offeringOf('default', [
+        _packageJson(
+          'pro',
+          'com.app.pro.monthly',
+          introPrice: {..._introPriceJson, 'cycles': 3},
+        ),
+      ]);
+      final _FakeStoreRail rail = _FakeStoreRail(
+        offerings: Offerings(<String, Offering>{
+          'default': current,
+        }, current: current),
+      );
+
+      final StoreProductOffer offer = (await rail.products(['pro']))['pro']!;
+
+      expect(offer.introCycles, 3);
+    });
+  });
+
+  group('a purchase with a promotional offer', () {
+    Future<bool> buy(
+      _FakeStoreRail rail, {
+      String promotionalOfferId = 'member_rate',
+    }) => rail.purchase('pro', promotionalOfferId: promotionalOfferId);
+
+    test('the signed offer reaches the sheet', () async {
+      final _FakeStoreRail rail = _FakeStoreRail(
+        offerings: _discountCatalogue(),
+      );
+
+      expect(await buy(rail), isTrue);
+
+      expect(rail.offerRequests, [('com.app.pro.monthly', 'member_rate')]);
+      expect(rail.purchasedOffers.single?.identifier, 'member_rate');
+    });
+
+    test('a plan change carries the offer and keeps its timing', () async {
+      final Offering current = _offeringOf('default', [
+        _packageJson('pro_monthly', 'com.app.pro.monthly'),
+        _packageJson(
+          'business_monthly',
+          'com.app.business.monthly',
+          discounts: _discountsJson,
+        ),
+      ]);
+      final _FakeStoreRail rail = _FakeStoreRail(
+        offerings: Offerings(<String, Offering>{
+          'default': current,
+        }, current: current),
+        activeProducts: const ['com.app.pro.monthly'],
+      );
+
+      await rail.purchase(
+        'business_monthly',
+        context: _tiers,
+        promotionalOfferId: 'member_rate',
+      );
+
+      expect(rail.purchasedOffers.single?.identifier, 'member_rate');
+      expect(rail.lastChangeTiming, StoreChangeTiming.immediate);
+    });
+
+    test('without an offer nothing is signed or passed', () async {
+      final _FakeStoreRail rail = _FakeStoreRail(
+        offerings: _discountCatalogue(),
+      );
+
+      expect(await rail.purchase('pro'), isTrue);
+
+      expect(rail.offerRequests, isEmpty);
+      expect(rail.purchased, ['pro']);
+      expect(rail.purchasedOffers, [isNull]);
+    });
+
+    test('Google Play refuses before the sheet', () async {
+      final _FakeStoreRail rail = _FakeStoreRail(
+        store: ManageVia.playStore,
+        offerings: _discountCatalogue(productId: 'pro_sub:monthly'),
+      );
+
+      await expectLater(
+        buy(rail),
+        _refusedWith(BillingErrorCode.promotionalOfferUnsupported),
+      );
+      expect(rail.offerRequests, isEmpty);
+      expect(rail.purchased, isEmpty);
+    });
+
+    test('an identifier the product lacks refuses before the sheet', () async {
+      final _FakeStoreRail rail = _FakeStoreRail(
+        offerings: _discountCatalogue(),
+      );
+
+      await expectLater(
+        buy(rail, promotionalOfferId: 'no_such_offer'),
+        _refusedWith(BillingErrorCode.promotionalOfferNotFound),
+      );
+      expect(rail.offerRequests, isEmpty);
+      expect(rail.purchased, isEmpty);
+    });
+
+    test('a product with no discount at all refuses the same way', () async {
+      final _FakeStoreRail rail = _FakeStoreRail(offerings: _catalogue());
+
+      await expectLater(
+        buy(rail),
+        _refusedWith(BillingErrorCode.promotionalOfferNotFound),
+      );
+      expect(rail.purchased, isEmpty);
+    });
+
+    const Map<PurchasesErrorCode, BillingErrorCode> signingFailures = {
+      PurchasesErrorCode.ineligibleError:
+          BillingErrorCode.promotionalOfferIneligible,
+      PurchasesErrorCode.invalidAppleSubscriptionKeyError:
+          BillingErrorCode.notConfigured,
+      PurchasesErrorCode.networkError: BillingErrorCode.network,
+    };
+    for (final MapEntry<PurchasesErrorCode, BillingErrorCode> entry
+        in signingFailures.entries) {
+      test('${entry.key.name} from signing is ${entry.value.name}', () async {
+        final _FakeStoreRail rail = _FakeStoreRail(
+          offerings: _discountCatalogue(),
+          raisingOnOffer: PlatformException(code: '${entry.key.index}'),
+        );
+
+        await expectLater(buy(rail), _refusedWith(entry.value));
+        expect(rail.purchased, isEmpty);
+      });
+    }
+
+    test('an ineligible answer without an offer stays unknown', () async {
+      final _FakeStoreRail rail = _FakeStoreRail(
+        offerings: _catalogue(),
+        raisingOnPurchase: PlatformException(
+          code: '${PurchasesErrorCode.ineligibleError.index}',
+        ),
+      );
+
+      await expectLater(
+        rail.purchase('pro'),
+        _refusedWith(BillingErrorCode.unknown),
+      );
+    });
+  });
+
   group('checkIntroEligibilitySdk', () {
     const MethodChannel channel = MethodChannel('purchases_flutter');
 
@@ -813,6 +1051,84 @@ void main() {
         'pro_monthly': IntroEligibilityStatus.introEligibilityStatusEligible,
         'pro_annual': IntroEligibilityStatus.introEligibilityStatusIneligible,
       });
+    });
+  });
+
+  group('the promotional offer seams call the SDK', () {
+    const MethodChannel channel = MethodChannel('purchases_flutter');
+
+    tearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null);
+    });
+
+    /// Records every SDK call and lets [answer] reply to it.
+    List<MethodCall> record(Object? Function(MethodCall call) answer) {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final List<MethodCall> calls = <MethodCall>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (MethodCall call) async {
+            calls.add(call);
+
+            return answer(call);
+          });
+
+      return calls;
+    }
+
+    test('signing names the product and the discount', () async {
+      final List<MethodCall> calls = record(
+        (_) => <String, Object?>{
+          'identifier': 'member_rate',
+          'keyIdentifier': 'key',
+          'nonce': 'nonce',
+          'signature': 'sig',
+          'timestamp': 1700000000,
+        },
+      );
+      final Package package =
+          _discountCatalogue().current!.availablePackages.single;
+
+      final PromotionalOffer offer =
+          await RevenueCatStoreService(store: ManageVia.appStore)
+              .fetchPromotionalOffer(
+                package.storeProduct,
+                package.storeProduct.discounts![1],
+              );
+
+      expect(calls.single.method, 'getPromotionalOffer');
+      expect(calls.single.arguments, <String, Object?>{
+        'productIdentifier': 'com.app.pro.monthly',
+        'discountIdentifier': 'member_rate',
+      });
+      expect(offer.identifier, 'member_rate');
+    });
+
+    test('the sheet is handed the signed offer', () async {
+      // The answer is a failure: only what was sent matters here, and a
+      // successful one would need a whole CustomerInfo.
+      final List<MethodCall> calls = record(
+        (_) => throw PlatformException(code: '1'),
+      );
+
+      await expectLater(
+        RevenueCatStoreService(store: ManageVia.appStore).purchaseStorePackage(
+          _discountCatalogue().current!.availablePackages.single,
+          promotionalOffer: const PromotionalOffer(
+            'member_rate',
+            'key',
+            'nonce',
+            'sig',
+            1700000000,
+          ),
+        ),
+        throwsA(isA<PlatformException>()),
+      );
+
+      expect(
+        calls.single.arguments,
+        containsPair('signedDiscountTimestamp', '1700000000'),
+      );
     });
   });
 
@@ -1916,6 +2232,7 @@ class _FakeStoreRail extends RevenueCatStoreService {
     this.raisingOnRestore,
     this.raisingOnManagementUrl,
     this.raisingOnEligibility,
+    this.raisingOnOffer,
     this.eligibility = const {},
     this.restores = false,
     this.managementUrl,
@@ -1949,6 +2266,15 @@ class _FakeStoreRail extends RevenueCatStoreService {
   Object? raisingOnPurchase;
   final Object? raisingOnManagementUrl;
   final Object? raisingOnEligibility;
+
+  /// Raised from the offer signing seam.
+  final Object? raisingOnOffer;
+
+  /// The store product id and discount id of every offer the driver had signed.
+  final List<(String, String)> offerRequests = [];
+
+  /// The signed offer each purchase carried, null for none.
+  final List<PromotionalOffer?> purchasedOffers = [];
 
   /// What the eligibility seam answers, keyed by store product id.
   final Map<String, IntroEligibilityStatus> eligibility;
@@ -2028,11 +2354,24 @@ class _FakeStoreRail extends RevenueCatStoreService {
   Future<void> purchaseStorePackage(
     Package package, {
     StoreProductChangeInfo? productChangeInfo,
+    PromotionalOffer? promotionalOffer,
   }) async {
     if (raisingOnPurchase != null) throw raisingOnPurchase!;
     purchased.add(package.identifier);
     purchasedProducts.add(package.storeProduct.identifier);
     productChanges.add(productChangeInfo);
+    purchasedOffers.add(promotionalOffer);
+  }
+
+  @override
+  Future<PromotionalOffer> fetchPromotionalOffer(
+    StoreProduct product,
+    StoreProductDiscount discount,
+  ) async {
+    offerRequests.add((product.identifier, discount.identifier));
+    if (raisingOnOffer != null) throw raisingOnOffer!;
+
+    return PromotionalOffer(discount.identifier, 'key', 'nonce', 'sig', 1);
   }
 
   @override
