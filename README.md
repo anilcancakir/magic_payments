@@ -202,7 +202,7 @@ Switch on `BillingException.code`, a `BillingErrorCode`, never on `message`:
 
 | Code | Cause |
 |------|-------|
-| `notConfigured` | `payments.revenuecat.public_sdk_key` is blank or absent. Non-null `Payments.store` does not mean configured. |
+| `notConfigured` | `payments.revenuecat.public_sdk_key` is blank or absent, or a purchase named a promotional offer and RevenueCat has no valid Apple in-app purchase key to sign it with. Non-null `Payments.store` does not mean configured. |
 | `notIdentified` | `StoreIdentitySync.billableId` is unset or answers `null` or an empty string when a `purchase` or `restore` asks. |
 | `identityMismatch` | The SDK is bound to another account than the one asking. |
 | `managedElsewhere` | The other store sells a subscription the customer holds. |
