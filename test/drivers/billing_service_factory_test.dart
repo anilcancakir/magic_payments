@@ -23,7 +23,7 @@ const String _factoryPath = 'lib/src/drivers/billing_service_factory.dart';
 /// this file and fail only in a browser.
 const List<String> _arms = [
   "import 'billing_service_stub.dart'",
-  "if (dart.library.html) 'billing_service_web.dart'",
+  "if (dart.library.js_interop) 'billing_service_web.dart'",
   "if (dart.library.io) 'billing_service_io.dart'",
 ];
 
@@ -63,7 +63,14 @@ void main() {
       // pass a presence check and fail the gate, which is the review-grep trap
       // in reverse.
       expect('dart.library.io'.allMatches(source).length, 1);
-      expect('dart.library.html'.allMatches(source).length, 1);
+      expect('dart.library.js_interop'.allMatches(source).length, 1);
+    });
+
+    test('the web guard holds in a WebAssembly build too', () {
+      // A build with dart2wasm has no html library, so that older guard is
+      // false there and the web app would resolve the stub, whose every read
+      // throws. The interop library is there on both web compilers.
+      expect(source, isNot(contains('dart.library.html')));
     });
 
     test('the factory names no runtime platform check of its own', () {

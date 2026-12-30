@@ -8,7 +8,7 @@ import '../models/payment_method.dart';
 import '../models/usage_stat.dart';
 
 /// The fallback [BillingService], resolved only where neither
-/// `dart.library.html` nor `dart.library.io` applies.
+/// `dart.library.js_interop` nor `dart.library.io` applies.
 ///
 /// Every read throws, and that is deliberate rather than left over. Elsewhere in
 /// this package a read is honourable on every platform, because the vendor's

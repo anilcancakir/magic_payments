@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **A web build with WebAssembly gets the web driver.** The driver was chosen by `dart.library.html`, which `flutter build web --wasm` does not have, so such a build resolved the fallback and every billing read threw `UnsupportedPlatformException`. The guard is `dart.library.js_interop` now, which both web compilers have. Nothing changes for a JavaScript build. (`lib/src/drivers/billing_service_factory.dart`)
+
 ## [2.3.1] - 2026-12-30
 
 ### Changed

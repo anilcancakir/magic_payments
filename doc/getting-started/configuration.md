@@ -78,7 +78,7 @@ No config key names a product. A purchase takes the vendor's catalogue key (`'pr
 <a name="why"></a>
 ## Why the Rail Itself Is Not Configured
 
-Which rail a build can serve is a structural question rather than a preference: a web build has `dart.library.html`, a mobile or desktop build has `dart.library.io`, and neither a config flag nor a runtime check changes which files were compiled in. So the platform driver is resolved by the package's own conditional-import factory, which `boot()` reads, not by a config lookup.
+Which rail a build can serve is a structural question rather than a preference: a web build has `dart.library.js_interop`, a mobile or desktop build has `dart.library.io`, and neither a config flag nor a runtime check changes which files were compiled in. So the platform driver is resolved by the package's own conditional-import factory, which `boot()` reads, not by a config lookup.
 
 A key claiming to enable or disable a rail would be a second answer to a question the import graph already settles, and two answers eventually disagree. Credentials are the opposite case: no import can supply them, which is why they do live here. See [Drivers](../basics/drivers.md) for how the factory decides, including why the io arm asks one runtime question of its own.
 

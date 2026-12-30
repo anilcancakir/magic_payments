@@ -29,7 +29,7 @@ import 'configure_command.dart' show servedDriverModes;
 /// ## What it deliberately does NOT report
 ///
 /// It does not say which RAIL this project's builds can serve. That answer lives
-/// behind a conditional import (`dart.library.html` / `dart.library.io`), so the
+/// behind a conditional import on the platform's own library, so the
 /// only value a pure-Dart CLI process could read is the one for its OWN
 /// compilation, which is the `dart:io` arm every single time regardless of what
 /// the consumer builds for. Printing that would be a confident wrong answer
