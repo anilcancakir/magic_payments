@@ -2,7 +2,7 @@
 
 > Subscription billing for Magic apps: the `Payments` facade reads the entitlement your backend serves (`currentEntitlement`, `getPlans`, `getUsage`, `getInvoices`, `getPaymentMethod`) and exposes two nullable rails, the web rail (`Payments.web`: hosted checkout, plan swap, cancel, portal) and the store rail (`Payments.store`: App Store and Play purchases through RevenueCat). The backend decides who is entitled; the package never calls a payment vendor from the app.
 
-**Stack**: Flutter >=3.47.0 · Dart >=3.13.0 · Requires `magic` ^1.3.0 · Runtime deps: `magic`, `purchases_flutter` (store rail); dowel runs the `payments:*` commands. A backend that serves `/billing` is required.
+**Stack**: Flutter >=3.47.0 · Dart >=3.13.0 · Requires `magic` >=1.3.0 <3.0.0 · Runtime deps: `magic`, `purchases_flutter` (store rail); dowel runs the `payments:*` commands. A backend that serves `/billing` is required.
 
 **Setup**:
 

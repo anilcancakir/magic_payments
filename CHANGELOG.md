@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **magic 2 is allowed: the range is `>=1.3.0 <3.0.0`.** Nothing changes for an app that stays on magic 1. An app that moves to magic 2 reads its upgrade guide first. (`pubspec.yaml`)
+
 ## [2.3.0] - 2026-12-30
 
 ### Added
