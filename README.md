@@ -32,7 +32,7 @@
 | Import | `package:magic_payments/magic_payments.dart` |
 | Entry points | `Payments` (facade), `PaymentsManager`, `PaymentsServiceProvider`, `BillingService`, `WebBillingService`, `StoreBillingService`, `StoreIdentitySync`, `BillingException`; `payments:install`, `payments:configure`, `payments:doctor` (CLI) |
 | Platforms | The reads run on web, iOS, Android, macOS, Windows and Linux. The web rail exists on web builds, the store rail on iOS, Android and Mac App Store builds. |
-| Requires | Dart >=3.13, Flutter >=3.47, `magic` ^1.3.0, and a backend that serves the `/billing` endpoints |
+| Requires | Dart >=3.13, Flutter >=3.47, `magic` >=1.3.0 <3.0.0, and a backend that serves the `/billing` endpoints |
 | Dependencies | `magic`, `purchases_flutter` (store rail); dowel runs the commands |
 | License | MIT |
 

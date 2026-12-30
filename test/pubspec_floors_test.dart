@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// Guards the three version floors in `pubspec.yaml`, because each one is a
 /// mistake this package was created having already seen.
 ///
-/// A caret is a FLOOR: it cannot reach BELOW itself, which is the whole reason
+/// A constraint is a FLOOR: it cannot reach BELOW itself, which is the whole reason
 /// these floors are asserted. A sibling plugin once declared a stale `dowel`
 /// caret, and copying it here would let a solver satisfy this package with an
 /// older CLI whenever something else in the graph wanted one. Likewise the
@@ -41,9 +41,12 @@ void main() {
 
     // The floor names the first release with `MagicPlatform.isTvOS`, which
     // the store rail factory asks before any iOS gate.
-    test('magic is pinned to the release this package is verified against', () {
-      expect(pubspec, contains('magic: ^1.3.0'));
-      expect(pubspec, isNot(contains('magic: ^0.')));
-    });
+    test(
+      'magic starts at the release this package needs, and magic 2 is in',
+      () {
+        expect(pubspec, contains('magic: ">=1.3.0 <3.0.0"'));
+        expect(pubspec, isNot(contains('magic: ^0.')));
+      },
+    );
   });
 }

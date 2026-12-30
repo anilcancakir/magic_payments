@@ -19,7 +19,7 @@ dart run magic:dowel plugin:install magic_payments
 dart run magic:dowel payments:doctor
 ```
 
-Requires Dart >=3.13, Flutter >=3.47, `magic` ^1.3.0 and a backend that serves `/billing`. The installer publishes `lib/config/payments.dart`, registers `PaymentsServiceProvider` in `lib/config/app.dart` and adds `paymentsConfig` to `configFactories` in `lib/main.dart`. On iOS, Android and the Mac App Store fill in `payments.revenuecat.public_sdk_key`, one arm per platform. Import only the barrel: `package:magic_payments/magic_payments.dart`.
+Requires Dart >=3.13, Flutter >=3.47, `magic` >=1.3.0 <3.0.0 and a backend that serves `/billing`. The installer publishes `lib/config/payments.dart`, registers `PaymentsServiceProvider` in `lib/config/app.dart` and adds `paymentsConfig` to `configFactories` in `lib/main.dart`. On iOS, Android and the Mac App Store fill in `payments.revenuecat.public_sdk_key`, one arm per platform. Import only the barrel: `package:magic_payments/magic_payments.dart`.
 
 ## Facade and manager rules
 
