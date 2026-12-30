@@ -2,7 +2,7 @@ import '../contracts/billing_service.dart';
 import '../contracts/store_billing_service.dart';
 import '../contracts/web_billing_service.dart';
 import 'billing_service_stub.dart'
-    if (dart.library.html) 'billing_service_web.dart'
+    if (dart.library.js_interop) 'billing_service_web.dart'
     if (dart.library.io) 'billing_service_io.dart'
     as impl;
 

@@ -17,7 +17,7 @@ A driver implements the billing contracts against one platform's own transport, 
 
 | Arm | `createBillingService()` | `createWebBillingService()` | `createStoreBillingService()` |
 |:----|:-------------------------|:----------------------------|:------------------------------|
-| Web (`dart.library.html`) | `BillingServiceWeb` | `BillingServiceWeb` | `null` |
+| Web (`dart.library.js_interop`) | `BillingServiceWeb` | `BillingServiceWeb` | `null` |
 | Io (`dart.library.io`) | `BillingServiceIo` | `null` | `RevenueCatStoreService` on iOS, Android and in a Mac App Store build, `null` elsewhere |
 | Stub (default) | `BillingServiceStub` | `null` | `null` |
 
@@ -33,7 +33,7 @@ A driver implements the billing contracts against one platform's own transport, 
 
 ```dart
 import 'billing_service_stub.dart'
-    if (dart.library.html) 'billing_service_web.dart'
+    if (dart.library.js_interop) 'billing_service_web.dart'
     if (dart.library.io) 'billing_service_io.dart'
     as impl;
 
@@ -85,7 +85,7 @@ Implements `BillingService` only: the five reads, over the same endpoints as the
 <a name="stub-driver"></a>
 ## BillingServiceStub
 
-The fallback, reached only where neither `dart.library.html` nor `dart.library.io` applies. Every read throws `UnsupportedPlatformException`, and that is deliberate: there is no assumed network stack to ask on a platform this package has never seen, and a silent empty answer would render as a customer with no subscription, which is a lie about a paying account that a support ticket could not tell from a genuine free tier. Its message names no other way to buy, so a shipped binary never points a customer at a purchase method outside the app.
+The fallback, reached only where neither `dart.library.js_interop` nor `dart.library.io` applies. Every read throws `UnsupportedPlatformException`, and that is deliberate: there is no assumed network stack to ask on a platform this package has never seen, and a silent empty answer would render as a customer with no subscription, which is a lie about a paying account that a support ticket could not tell from a genuine free tier. Its message names no other way to buy, so a shipped binary never points a customer at a purchase method outside the app.
 
 <a name="extend"></a>
 ## Overriding a Driver
