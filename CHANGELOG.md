@@ -2,15 +2,15 @@
 
 ## [Unreleased]
 
-### Fixed
-
-- **A web build with WebAssembly gets the web driver.** The driver was chosen by `dart.library.html`, which `flutter build web --wasm` does not have, so such a build resolved the fallback and every billing read threw `UnsupportedPlatformException`. The guard is `dart.library.js_interop` now, which both web compilers have. Nothing changes for a JavaScript build. (`lib/src/drivers/billing_service_factory.dart`)
-
 ## [2.3.1] - 2026-12-30
 
 ### Changed
 
 - **magic 2 is allowed: the range is `>=1.3.0 <3.0.0`.** Nothing changes for an app that stays on magic 1. An app that moves to magic 2 reads its upgrade guide first. (`pubspec.yaml`)
+
+### Fixed
+
+- **A web build with WebAssembly gets the web driver.** The driver was chosen by `dart.library.html`, which `flutter build web --wasm` does not have, so such a build resolved the fallback and every billing read threw `UnsupportedPlatformException`, and `Payments.web` was `null`. The guard is `dart.library.js_interop` now, which both web compilers have. Nothing changes for a JavaScript build. (`lib/src/drivers/billing_service_factory.dart`)
 
 ## [2.3.0] - 2026-12-30
 
